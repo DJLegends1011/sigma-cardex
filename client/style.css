@@ -5,7 +5,11 @@
 html.cl-mobile #cdxFiltersDropdown .cdx-sources-mobile { display: block; }
 html.cl-mobile .browse-tags-dropdown-container:has(#cdxSourcesBtn) { display: none; }
 .cdx-sources-head {display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding-right:var(--space-xs)}
-.cdx-sources-list .browse-tag-filter-item {flex-shrink:0}
+.cdx-sources-list .browse-tag-filter-item {flex-shrink:0;min-width:0}
+/* 18 fixed sources: show them all in two columns, as cardex.zip does, instead of a 6-row scroll box */
+:is(#cdxSourcesDropdown,#cdxFiltersDropdown) .cdx-sources-list {display:grid;grid-template-columns:1fr 1fr;column-gap:var(--space-sm);max-height:none;overflow:visible}
+#cdxSourcesDropdown {width:max-content;max-width:min(380px,92vw)}
+.cdx-sources-list .tag-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cdxTagsList .tag-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cdxTagsList .cdx-count {margin-left:auto;font-size:var(--font-3xs);color:var(--text-muted);white-space:nowrap}
 #cdxTagsList .cdx-star {background:none;border:0;cursor:pointer;color:var(--text-muted);padding:var(--space-2xs) var(--space-xs);flex-shrink:0;font-size:var(--font-sm)}
