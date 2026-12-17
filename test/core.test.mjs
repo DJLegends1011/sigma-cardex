@@ -108,3 +108,14 @@ test('picture search: same row shape, closest first, SFW by default, file limits
  assert.throws(()=>core.checkImage({type:'image/png',size:21*1024*1024}),/20 MB/);
  assert.doesNotThrow(()=>core.checkImage({type:'image/webp',size:15000}));
 });
+test('dragged cover: link from uri-list or <img>, picture type from header or name',()=>{
+ const base='http://127.0.0.1:7788/library.html';
+ assert.equal(core.droppedPictureUrl('https://cardex.zip/t/ab.512.webp?v=1','',base),'https://cardex.zip/t/ab.512.webp?v=1');
+ assert.equal(core.droppedPictureUrl('#comment\r\nhttps://x.test/a.png','',base),'https://x.test/a.png');
+ assert.equal(core.droppedPictureUrl('','<meta><img alt="" src="/api/proxy?url=a&amp;b=1">',base),'http://127.0.0.1:7788/api/proxy?url=a&b=1');
+ assert.equal(core.droppedPictureUrl('javascript:alert(1)','',base),null);
+ assert.equal(core.droppedPictureUrl('','',base),null);
+ assert.equal(core.pictureType('image/webp; q=1','x'),'image/webp');
+ assert.equal(core.pictureType('','https://x.test/a.JPG?x'),'image/jpeg');
+ assert.equal(core.pictureType('text/html','https://x.test/a'),'text/html');
+});

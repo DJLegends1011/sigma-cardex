@@ -161,3 +161,16 @@ export function imageRows(data,nsfw){
     if(!Array.isArray(data?.results))throw new Error('Cardex did not return picture matches.');
     return rows(data.results.map(x=>x?.tile),nsfw);
 }
+// A picture dragged from a page (a card's cover) arrives as a link, not a file.
+export function droppedPictureUrl(uriList,html,base){
+    const link=String(uriList||'').split(/\r?\n/).find(line=>line&&!line.startsWith('#'))
+        ||String(html||'').match(/<img[^>]+src=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g,'&');
+    if(!link||link.startsWith('data:')&&!link.startsWith('data:image/'))return null;
+    try{const url=new URL(link,base);return /^(https?|data):$/.test(url.protocol)?url.href:null}catch{return null}
+}
+export function pictureType(contentType,url){
+    const type=String(contentType||'').split(';')[0].trim().toLowerCase();
+    if(IMAGE_TYPES.includes(type))return type;
+    const ext=String(url).split(/[?#]/)[0].match(/\.(png|jpe?g|gif|webp)$/i)?.[1]?.toLowerCase();
+    return ext?(ext==='jpg'?'image/jpeg':`image/${ext}`):type||'application/octet-stream';
+}

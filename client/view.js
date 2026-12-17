@@ -3,8 +3,8 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber} from '/modules/providers/provider-utils.js';
-import {contentSetting,imageRows,checkImage,IMAGE_TYPES} from './core.js';
-import {search, detail, imageSearch} from './cardex-api.js';
+import {contentSetting,imageRows,checkImage,droppedPictureUrl,IMAGE_TYPES} from './core.js';
+import {search, detail, imageSearch, pictureFromUrl} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
 const esc = value => CoreAPI.escapeHtml(String(value));
@@ -90,12 +90,19 @@ export class CardexView extends BrowseView {
             const picture=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
             if(picture){e.preventDefault();this.useImage(picture)}
         };
-        bar.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();bar.classList.add('cdx-drop')}};
+        const droppable=types=>['Files','text/uri-list','text/html'].some(type=>types.includes(type));
+        bar.ondragover=e=>{if(droppable([...e.dataTransfer.types])){e.preventDefault();e.dataTransfer.dropEffect='copy';bar.classList.add('cdx-drop')}};
         bar.ondragleave=()=>bar.classList.remove('cdx-drop');
-        bar.ondrop=e=>{
+        bar.ondrop=async e=>{
             bar.classList.remove('cdx-drop');
             const picture=e.dataTransfer?.files?.[0];
-            if(picture){e.preventDefault();this.useImage(picture)}
+            if(picture){e.preventDefault();this.useImage(picture);return}
+            // A cover dragged from this grid, the preview or a browser tab: fetch the picture it points at.
+            const url=droppedPictureUrl(e.dataTransfer.getData('text/uri-list'),e.dataTransfer.getData('text/html'),location.href);
+            if(!url)return;
+            e.preventDefault();
+            try{this.useImage(await pictureFromUrl(url))}
+            catch{CoreAPI.showToast('Could not load that picture. Save it and pick the file instead.','error')}
         };
     }
     useImage(picture){
