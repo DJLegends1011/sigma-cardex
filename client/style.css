@@ -1,0 +1,14 @@
+#cdxPreview .browse-stat a {color:inherit;text-decoration:none}
+#cdxPreview .browse-stat a:is(:hover,:focus-visible) {color:var(--accent);text-decoration:underline}
+#cdxMeta {overflow-wrap:anywhere}
+#cdxFiltersDropdown .cdx-source-mobile { display: none; }
+html.cl-mobile #cdxFiltersDropdown .cdx-source-mobile { display: flex; padding: var(--space-md); }
+#cdxMobileSource { min-width: 0; width: 100%; }
+#cdxTagsList .tag-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cdxTagsList .cdx-count {margin-left:auto;font-size:var(--font-3xs);color:var(--text-muted);white-space:nowrap}
+#cdxTagsList .cdx-star {background:none;border:0;cursor:pointer;color:var(--text-muted);padding:var(--space-2xs) var(--space-xs);flex-shrink:0;font-size:var(--font-sm)}
+#cdxTagsList .cdx-star:hover,#cdxTagsList .cdx-star[aria-pressed=true] {color:var(--cl-favorite-gold)}
+#cdxTagsDropdown input[type=date] {width:132px;min-width:0;color-scheme:dark}
+#cdxTagsDropdown input[type=number] {width:100px}
+#cdxTagsDropdown .browse-advanced-option {flex-shrink:0}
+#cdxTagsList .browse-tag-filter-item {flex-shrink:0}

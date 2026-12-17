@@ -1,0 +1,135 @@
+export const origin = 'https://cardex.zip';
+export const sources = {
+    janitorai:'JanitorAI', chub:'Chub', botbooru:'Botbooru', catbox:'Catbox', pephop:'PepHop',
+    caveduck:'Caveduck', crushon:'CrushOn', wyvern:'Wyvern', char_tavern:'Character Tavern',
+    risuai:'RisuAI', venusai:'VenusAI', pygmalion:'Pygmalion', webring:'Webring', backyard:'Backyard',
+    booru:'booru.plus', generic:'Other', nyaime:'Nyaime', aicc:'AICC',
+};
+export function searchUrl({q='', source='', page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
+    const params = new URLSearchParams({kind:'character', page:String(page)});
+    if (source && !Object.hasOwn(sources,source)) throw new Error('Unknown source');
+    if (source) params.set('source',source);
+    if (q.trim()) params.set('q',q.trim());
+    for (const [state,key] of [['include','tags'],['exclude','not_tags']]) {
+        const selected=[...tags].filter(([,v])=>v===state).map(([slug])=>slug);
+        if(selected.length) params.set(key,selected.join(','));
+    }
+    for(const key of ['min_tokens','max_tokens','added_after','added_before']){
+        if(advanced[key])params.set(key,String(advanced[key]));
+    }
+    if(advanced.max_tokens && Number(advanced.min_tokens)>Number(advanced.max_tokens))throw new Error('Minimum tokens exceeds maximum.');
+    if(advanced.added_before && advanced.added_after>advanced.added_before)throw new Error('Check the date range.');
+    if(hideForks) params.set('exclude_forks','1');
+    if (!nsfw) params.set('nsfw','exclude');
+    if (sort === 'newest') params.set('sort',sort);
+    return `${origin}/api/v1/search?${params}`;
+}
+const slug = /^[a-zA-Z0-9_-]{1,240}$/;
+export function parse(value) {
+    try {
+        const url = new URL(value);
+        return url.origin === origin ? url.pathname.match(/^\/c\/([\w-]{1,240})\/?$/)?.[1] || null : null;
+    } catch { return null; }
+}
+export function asset(path) {
+    return /^\/(?:t|i)\/[a-f0-9]{64}(?:\.\d+)?\.(?:png|webp|jpe?g|gif|avif)(?:\?v=\d+)?$/i.test(path) ? origin+path : null;
+}
+function labels(tags) {
+    return Array.isArray(tags)?tags.map(t=>t?.label||t).filter(t=>typeof t==='string'):[];
+}
+export function rows(list, nsfw) {
+    if (!Array.isArray(list)) throw new Error('Cardex did not return a character list.');
+    return list.filter(x=>x?.kind==='character' && x.slug && slug.test(x.slug) && (nsfw || x.nsfw===false))
+        .map(x=>({id:x.slug, name:String(x.name||'Unnamed'), author:authorName(x.creator?.name),
+            archived:x.first_seen_at, forks:Number(x.fork_count)||0, removed:!!x.all_origins_removed,
+            tagOptions:(x.search_tags||x.top_tags||[]).filter(t=>typeof t?.slug==='string'&&typeof t.label==='string'),
+            tags:labels(x.top_tags),searchTags:labels(x.search_tags||x.top_tags),
+            subtitle:String(x.tagline||''), avatar:asset(x.thumb_url), nsfw:!!x.nsfw,
+            source:(x.sources||[]).map(s=>Object.hasOwn(sources,s)?sources[s]:s).join(', '), tokens:Number(x.token_budget)||0}));
+}
+export function download(detail) {
+    const c=detail?.card;
+    if (!c || c.hidden || c.unlisted || c.all_origins_removed || c.kind!=='character') return null;
+    for (const f of detail.files||[]) {
+        const path=f.downloads?.json;
+        if (!f.hidden && !f.censored && /^\/api\/v1\/download\/[a-f0-9]{64}\?mode=json(?:&tags=[a-f0-9]{64})?$/.test(path)) return origin+path;
+    }
+    return null;
+}
+export function pageName(data) {
+    const name=data.top?.name;
+    return [name?.value,name,data.definition?.name].find(x=>typeof x==='string' && x.trim())||'Unnamed';
+}
+function janitorProfile(value){
+    return typeof value==='string' && /^https:\/\/janitorai\.com\/profiles\/[a-z0-9_-]+\/?$/i.test(value)?value:null;
+}
+export function authorName(value){
+    return janitorProfile(value)?'JanitorAI profile':String(value||'');
+}
+export function previewInfo(data) {
+    const path=data.creator?.path;
+    const text=data.top?.tagline;
+    return {
+        origins:provenance(data.origins),
+        uploader:data.origins?.find?.(o=>o.source==='botbooru')?.author?.display_name||'',
+        authorUrl:typeof path==='string' && /^\/u\/[\w-]+\/[^/\\?#]+$/.test(path)?origin+path:janitorProfile(data.creator?.name),
+        tokenCount:Number(data.card?.token_budget)||0, bookSize:Number(data.lorebook?.total)||0,
+        date:data.estimated_creation?.at||data.card?.first_seen_at,
+        tags:labels(data.card?.tags||data.top?.tags), tagline:typeof text==='string'?text:text?.value||'',
+        forks:Number(data.card?.fork_count)||0,
+    };
+}
+export function requireNamespace(inventory) {
+    if(!Array.isArray(inventory?.namespaces)) throw new Error('Cannot verify Sigma provider links. Check your Sigma version and connection.');
+    if(!inventory.namespaces.includes('cardex')) throw new Error('Restart the Sigma server once after installing Cardex, then refresh this tab to enable linked imports.');
+}
+// Display-only provenance. Never use a supplied source URL for a request or a library link.
+const sites={janitorai:['janitorai.com'],chub:['chub.ai','characterhub.org'],botbooru:['botbooru.com'],
+    risuai:['realm.risuai.net','risuai.net'],crushon:['crushon.ai'],char_tavern:['character-tavern.com'],
+    pygmalion:['pygmalion.chat'],wyvern:['wyvern.chat'],pephop:['pephop.ai'],caveduck:['caveduck.io'],
+    venusai:['venuschat.ai'],backyard:['backyard.ai'],catbox:['files.catbox.moe'],booru:['booru.plus']};
+function checkedUrl(raw,site){
+    try {
+        const u=new URL(raw);
+        if(u.protocol!=='https:'||u.username||u.password||u.port||!Object.hasOwn(sites,site)||!sites[site].includes(u.hostname.replace(/^www\./,''))) return null;
+        if(/^\/(?:profiles?|users?)(?:\/|$)/i.test(u.pathname)||u.pathname==='/') return null;
+        return u.href;
+    } catch {return null}
+}
+export function provenance(origins=[]){
+    const rows=[];
+    const put=(label,url,mirror=false)=>{
+        if(!label || rows.some(x=>url ? x.url===url : x.label===label))return;
+        rows.push({label,url,mirror});
+    };
+    if(!Array.isArray(origins))return rows;
+    for(const o of origins){
+        if(o?.source && o.source!=='botbooru')put(o.source_label||o.source,o.removal?null:checkedUrl(o.source_url,o.source));
+    }
+    for(const o of origins.filter(x=>x?.source==='botbooru')){
+        const declared=o.source_specific?.origin;
+        const name=typeof declared==='string'?declared.trim():'';
+        const key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
+        const site=({janitor:'janitorai',chubai:'chub',charactertavern:'char_tavern',risu:'risuai'})[key]||key;
+        const urls=Array.isArray(o.sourced_from_urls)?o.sourced_from_urls:[];
+        if(name && site!=='botbooru' && !origins.some(x=>x?.source===site)){
+            const url=urls.map(raw=>checkedUrl(raw,site)).find(Boolean)||null;
+            put(name,o.removal?null:url);
+        }
+        put('Botbooru',o.removal?null:checkedUrl(o.source_url,'botbooru'),rows.some(x=>!x.mirror && x.label!=='Botbooru'));
+    }
+    return rows;
+}
+export function catalog(data){
+    if(!Array.isArray(data?.tags))throw new Error('Cardex tag directory unavailable.');
+    const unique=new Map();
+    for(const t of data.tags){
+        if(typeof t?.slug!=='string'||!t.slug||typeof t.label!=='string'||unique.has(t.slug))continue;
+        unique.set(t.slug,{slug:t.slug,label:t.label,count:Number.isFinite(t.card_count)?t.card_count:null});
+    }
+    return [...unique.values()];
+}
+export function contentSetting(settings,value){
+    if(typeof value==='boolean')settings.set('nsfw',value);
+    return settings.get('nsfw')===true;
+}

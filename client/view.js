@@ -1,0 +1,184 @@
+import {Filters} from './filters.js';
+import {paintPreview,dateText,loadingPreview} from './preview.js';
+import CoreAPI from '/modules/core-api.js';
+import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
+import {IMG_PLACEHOLDER,formatNumber} from '/modules/providers/provider-utils.js';
+import {sources,contentSetting} from './core.js';
+import {search, detail} from './cardex-api.js';
+
+const el = suffix => document.getElementById('cdx'+suffix);
+const esc = value => CoreAPI.escapeHtml(String(value));
+const placeholder = '/img/no-portrait.png';
+
+export class CardexView extends BrowseView {
+    filters=new Filters(this);
+    get gridElementId(){return 'cdxGrid'}
+    get previewModalId(){return 'cdxPreview'}
+    get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:'cdxSort',subSort:'cdxSource',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
+    getSearchInputId(){return 'cdxQuery'}
+    _getImageGridIds(){return [this.gridElementId]}
+    hitLinkKey(hit){return hit.id}
+    hitMatchName(hit){return {name:hit.name,creator:hit.author,text:hit.subtitle||''}}
+    renderFilterBar(){
+        this.filters=new Filters(this);
+        return `<div class="browse-sort-container"><select class="glass-select" aria-label="Sort characters" id="cdxSort">
+            <option data-icon="fa-solid fa-magnifying-glass" value="">Relevance</option><option value="newest" data-icon="fa-solid fa-calendar-plus">Date added</option></select>
+                <select class="glass-select" aria-label="Source" id="cdxSource"><option value="">All sources</option>
+                ${Object.entries(sources).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>
+            </div>
+            ${this.filters.markup()}
+            <button id="cdxNsfw" class="glass-btn nsfw-toggle">SFW</button>
+            <button id="cdxRefresh" class="glass-btn icon-only" title="Refresh"><i class="fa-solid fa-rotate"></i></button>`;
+    }
+    renderView(){
+        return `<div class="browse-section">
+            <div class="browse-search-bar">
+                <div class="browse-search-input-wrapper"><i class="fa-solid fa-search"></i>
+                    <input type="search" placeholder="Search Cardex characters…" id="cdxQuery" autocomplete="off" aria-label="Search Cardex">
+                    <button class="browse-search-submit" aria-label="Search" id="cdxSubmit"><i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+
+            </div>
+            <div id="cdxStatus" role="status" hidden></div>
+            <div id="cdxGrid" class="browse-grid"></div>
+            <div id="cdxMore" class="browse-load-more" hidden><button class="glass-btn" id="cdxNext">Load more</button></div>
+        </div>`;
+    }
+    init(){
+        super.init();
+        this.filters.attach();
+        CoreAPI.initCustomSelect(el('Sort'));
+        CoreAPI.initCustomSelect(el('Source'));
+        this.hits=[];
+        this.nsfw=contentSetting(this.settings);
+        this.query='';
+        updateNsfwToggleButton('cdxNsfw',this.nsfw);
+        el('Submit').onclick=()=>{this.query=el('Query').value.trim();this.reload()};
+        el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
+        el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
+        el('Source').onchange=()=>{el('MobileSource').value=el('Source').value;this.reload()};
+        el('Sort').onchange=el('Refresh').onclick=()=>this.reload();
+        el('Nsfw').onclick=()=>{
+            this.nsfw=contentSetting(this.settings,!this.nsfw);
+            updateNsfwToggleButton('cdxNsfw',this.nsfw);
+            this.reload();
+        };
+        el('Next').onclick=()=>this.reload({append:true});
+        el('Grid').onclick=e=>{
+            const id=e.target.closest('[data-cdx]')?.dataset.cdx;
+            const hit=this.hits.find(x=>x.id===id);
+            if(hit) this.preview(hit);
+        };
+        el('Grid').onkeydown=e=>{if(e.target.dataset.cdx && ['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}};
+    }
+    canLoadMore(){return this.more && !this.busy}
+    hasData(){return !!this.hits?.length}
+    async loadInitial({append=false}={}){
+        if(append && !this.canLoadMore()) return;
+        this.controller?.abort();
+        const {signal}=this.controller=new AbortController();
+        const page=append?this.page+1:1;
+        const grid=el('Grid'),status=el('Status');
+        this.busy=true;
+        status.hidden=true;
+        el('More').hidden=true;
+        if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
+        try {
+            const result=await search({q:this.query,source:el('Source').value,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
+            if(signal.aborted) return;
+
+            const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));
+            const seen=new Set(this.hits.map(x=>x.id));
+            const hits=result.hits.filter(x=>!seen.has(x.id)&&![...x.tags,...x.searchTags].some(t=>excluded.has(t.toLowerCase())));
+            await this.probeHits(hits);
+            if(signal.aborted) return;
+            this.page=page;
+            this.more=result.more;
+            const visible=hits.filter(x=>this.filters.accepts(x));
+            this.hits.push(...visible);
+            if(!append) grid.replaceChildren();
+            this.paint(visible);
+            this.busy=false;
+            this.updateLoadMoreVisibility('cdxMore',this.more,this.hasData());
+            if(!this.hasData()){
+                status.hidden=false;
+                status.textContent='No matching characters. Try another source or search.';
+                el('More').hidden=!this.more;
+            }
+        } catch(error){
+            if(signal.aborted) return;
+            if(!append) grid.replaceChildren();
+            status.hidden=false;
+            status.textContent=`Cardex: ${error.message} `;
+            const retry=document.createElement('button');
+            retry.className='glass-btn';retry.textContent='Retry';retry.onclick=()=>this.reload({append});status.append(retry);
+        } finally {if(!signal.aborted) this.busy=false}
+    }
+    paint(hits){
+        const grid=el('Grid');
+        // Escape remote text and URLs. Badge, tag and link markup comes from Sigma’s own renderers.
+        grid.insertAdjacentHTML('beforeend',hits.map(hit=>{
+            const linked=this.isHitInLibrary(hit),tier=linked?null:this.possibleMatchTierFor(hit);
+            const badges=this.importingBadge(hit)+libraryBadgeHtml(linked,tier);
+            return `<div class="${libraryCardClass(linked,tier)}" data-cdx="${esc(hit.id)}" role="button" tabindex="0" title="${esc(hit.subtitle)}"${this.linkKeyAttr(hit)}${this.matchAttr(hit)}>
+                <div class="browse-card-image"><img src="${IMG_PLACEHOLDER}" data-src="${esc(hit.avatar||placeholder)}" alt="" decoding="async" referrerpolicy="no-referrer">
+                ${hit.nsfw?'<span class="browse-nsfw-badge">NSFW</span>':''}
+                ${badges?`<div class="browse-feature-badges">${badges}</div>`:''}</div>
+                <div class="browse-card-body"><div class="browse-card-name">${esc(hit.name)}</div>
+                <div class="browse-card-creator">${esc(hit.author)}</div>${cardTagsHtml(hit.tags)}</div>
+                <div class="browse-card-footer">
+                <span class="browse-card-stat" title="Tokens"><i class="fa-solid fa-coins"></i> ${formatNumber(hit.tokens)}</span>
+                ${hit.archived?`<span class="browse-card-date" title="First archived"><i class="fa-solid fa-clock"></i> ${esc(dateText(hit.archived))}</span>`:''}</div></div>`;
+        }).join(''));
+        this.observeImages(grid);
+    }
+    rerenderGrid(){el('Grid').replaceChildren();this.paint(this.hits)}
+    renderModals(){
+        return `<div id="cdxPreview" class="modal-overlay hidden"><div class="modal-glass browse-char-modal">
+            <div class="modal-header"><div class="browse-char-header-info"><img id="cdxAvatar" class="browse-char-avatar" alt="" referrerpolicy="no-referrer">
+            <div><h2 id="cdxName"></h2><p class="browse-char-meta" id="cdxMeta"></p></div></div>
+            <div class="modal-controls"><a class="cl-btn cl-btn-secondary" id="cdxOpen" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open</a>
+            <button class="cl-btn cl-btn-primary" id="cdxImport" title="Import the Cardex copy"><i class="fa-solid fa-download"></i> Import</button>
+            <button id="cdxClose" class="close-btn" aria-label="Close">&times;</button></div></div>
+            <div class="browse-char-body" id="cdxBody"></div></div></div>`;
+    }
+    async preview(hit){
+        this.injectModals();
+        this.closePreview();
+        const {signal}=this.previewRequest=new AbortController();
+        const modal=el('Preview'),body=el('Body'),button=el('Import');
+        el('Name').textContent=hit.name;
+        el('Avatar').src=hit.avatar||placeholder;
+        el('Meta').textContent='';
+        el('Open').href=this.provider.getCharacterUrl(hit);
+        el('Close').onclick=()=>this.closePreview();
+        modal.onclick=e=>{if(e.target===modal)this.closePreview()};
+        document.addEventListener('keydown',e=>{if(e.key==='Escape')this.closePreview()},{signal});
+        button.disabled=true;button.onclick=null;button.innerHTML='<i class="fa-solid fa-download"></i> Import';
+        if(!hit.definition)loadingPreview(body,hit);
+        modal.classList.remove('hidden');
+        try {
+            const item=hit.definition?hit:await detail(hit.id,signal);
+            if(signal.aborted)return;
+            paintPreview(body,item,hit);
+            if(!item.json) return;
+            const stamp=()=>this.stampImportButton(button,{inLibrary:this.isHitInLibrary(hit),possibleMatch:!!this.possibleMatchTierFor(hit)?.show});
+            button.disabled=false;stamp();this.trackPreview(stamp,hit);
+            const info={name:item.name,creator:item.author,fullPath:item.id};
+            button.onclick=()=>this.importFromPreview({button,hit,provider:'cardex',id:item.id,data:item,
+                probe:{...info,providerId:'cardex',externalId:item.id},dialog:{...info,avatarUrl:item.avatar||placeholder},
+                closePreview:()=>{if(!signal.aborted)this.closePreview()}});
+        } catch(error){if(!signal.aborted){body.setAttribute('aria-busy','false');body.textContent=error.message}}
+    }
+    closePreview(){
+        if(this.previewRequest){
+            this.previewRequest.abort();this.previewRequest=null;
+            const notes=el('CharCreatorNotes');if(notes)CoreAPI.cleanupCreatorNotesContainer(notes);
+            CoreAPI.setBrowseAltGreetings(null);
+            el('Body')?.replaceChildren();
+        }
+        this.trackPreview(null);
+        el('Preview')?.classList.add('hidden');
+    }
+    deactivate(){this.filters.cancel();this.controller?.abort();this.busy=false;this.closePreview();super.deactivate()}
+}

@@ -1,0 +1,43 @@
+import {ProviderBase} from '/modules/providers/provider-interface.js';
+import {importFromPng} from '/modules/providers/provider-utils.js';
+import {origin,parse,requireNamespace} from './core.js';
+import {detail,isDetail,readCard,portrait} from './cardex-api.js';
+import {CardexView} from './view.js';
+
+class Cardex extends ProviderBase {
+    view=new CardexView(this);
+    get id(){return 'cardex'}
+    get browseView(){return this.view}
+    parseUrl(url){return parse(url)}
+    getCharacterUrl(link){return link?.id ? `${origin}/c/${encodeURIComponent(link.id)}` : null}
+    fetchMetadata(id){return detail(id)}
+    async buildPreviewObject(char,link){return this.fetchMetadata(link.id)}
+    openPreview(hit){this.view.preview(hit)}
+    async importCharacter(id,hit,options={}) {
+        try {
+            const response=await this._coreAPI.apiRequest('/extensions');
+            if(!response?.ok) throw new Error('Could not verify Cardex registration. No card was saved.');
+            requireNamespace(await response.json());
+            options.onProgress?.('Reading Cardex export');
+            const item=isDetail(hit) && hit.id===id ? hit : await detail(id);
+            const characterCard=await readCard(item);
+            this.setLinkInfo(characterCard,{id,pageName:item.name});
+            options.onProgress?.('Loading portrait');
+            const imageBuffer=await portrait(item).catch(()=>null);
+            return await importFromPng({source:this.id,api:this._coreAPI,characterCard,imageBuffer,
+                characterName:characterCard.data.name,providerCharId:id,fullPath:id,avatarUrl:item.avatar,
+                onExisting:options.onExisting,missing:imageBuffer?[]:['its picture']});
+        } catch(e) {return {success:false,error:e.message}}
+    }
+}
+export default {
+    async init(ctx) {
+        const provider=new Cardex();
+        provider.view.settings=ctx.settings;
+        await ctx.providers.register(provider,{name:'Cardex',extNamespace:'cardex',hosts:['cardex.zip'],
+            searchPrefixes:['cardex'],icon:'fa-solid fa-layer-group',iconUrl:'https://cardex.zip/apple-touch-icon.png',dir:null,browseCss:false,
+            beta:true,avatarTap:{imgId:'cdxAvatar'}});
+        this.view=provider.view;
+    },
+    dispose(){this.view?.deactivate()}
+};

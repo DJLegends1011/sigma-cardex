@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const core = await import('../client/core.js').catch(e=>{if(e.code!=='ERR_MODULE_NOT_FOUND') throw e; return {}});
+test('search encodes literal input, source, page and safe defaults',()=>{
+ assert.equal(typeof core.searchUrl,'function');
+ const url=new URL(core.searchUrl({q:'A & B',source:'risuai',page:2}));
+ assert.equal(url.origin,'https://cardex.zip');
+ assert.deepEqual(Object.fromEntries(url.searchParams),{kind:'character',page:'2',source:'risuai',q:'A & B',nsfw:'exclude'});
+ assert.throws(()=>core.searchUrl({source:'fake'}));
+});
+test('restrict card and asset URLs; hide explicit and non-character hits by default',()=>{
+ assert.equal(core.parse('https://cardex.zip/c/clockwork-memory-6f8253a1'),'clockwork-memory-6f8253a1');
+ assert.equal(core.parse('https://cardex.zip.example/c/card-12345678'),null);
+ assert.equal(core.asset('//example.org/t/a.webp'),null);
+ const row={slug:'card-12345678',name:'Example',kind:'character',nsfw:false};
+ assert.deepEqual(core.rows([row,{...row,nsfw:true},{...row,kind:'lorebook'}],false).map(x=>x.id),[row.slug]);
+ assert.equal(core.download({card:{hidden:true},files:[]}),null);
+ assert.equal(core.download({card:{all_origins_removed:true},files:[{downloads:{json:'/api/v1/download/'+ 'a'.repeat(64)+'?mode=json'}}]}),null);
+});
+test('Sigma page names must be scalar, not Cardex attribution objects',()=>{
+ assert.equal(core.pageName({top:{name:{value:'『Clockwork Memory』',from:null}}}),'『Clockwork Memory』');
+ assert.equal(core.pageName({top:{name:'Title'}}),'Title');
+ assert.equal(core.pageName({top:{name:{}},definition:{name:'Fallback'}}),'Fallback');
+});
+test('use Cardex tag labels, including non-featured tags for exclusions',()=>{
+ const [hit]=core.rows([{kind:'character',nsfw:false,slug:'example-12345678',top_tags:[{slug:'template',label:'Template'}],search_tags:[{label:'Template'},{label:'scene'}]}],false);
+ assert.deepEqual(hit.tags,['Template']);
+ assert.deepEqual(hit.searchTags,['Template','scene']);
+});
+test('send multi-tag filters by slug and exclude forks',()=>{
+ const p=new URL(core.searchUrl({tags:new Map([['steampunk','include'],['game-characters','include'],['female','exclude']]),hideForks:true})).searchParams;
+ assert.equal(p.get('tags'),'steampunk,game-characters');
+ assert.equal(p.get('not_tags'),'female');assert.equal(p.get('exclude_forks'),'1');
+});
+test('normalize dates, tag identities and preview metadata, not fabricated Chub ratings',()=>{
+ const tag={slug:'game-characters',label:'game characters'};
+ const [row]=core.rows([{slug:'card-12345678',kind:'character',nsfw:false,first_seen_at:'2025-04-14',search_tags:[tag]}],false);
+ assert.equal(row.archived,'2025-04-14');assert.deepEqual(row.tagOptions,[tag]);
+ const j=core.previewInfo({top:{tags:[tag],tagline:{value:'A test'}},card:{token_budget:320},creator:{path:'/u/risuai/example'},lorebook:{total:18},estimated_creation:{at:'2025-04-14'}});
+ assert.deepEqual(j.tags,['game characters']);assert.equal(j.tokenCount,320);assert.equal(j.tagline,'A test');assert.equal(j.bookSize,18);
+ assert.equal(j.authorUrl,'https://cardex.zip/u/risuai/example');assert.equal(core.previewInfo({creator:{path:'//evil.test'}}).authorUrl,null);
+});
+test('fresh ZIP install must not silently save without a provider link',()=>{
+ assert.throws(()=>core.requireNamespace({namespaces:['chub']}),/Restart/);
+ assert.doesNotThrow(()=>core.requireNamespace({namespaces:['chub','cardex']}));
+});
+test('Botbooru is a mirror, not automatically the original; do not invent links',()=>{
+ const url='https://chub.ai/characters/example/slug';
+ const bb={source:'botbooru',source_label:'Botbooru',source_specific:{origin:'Chub'},sourced_from_urls:[url],source_url:'https://botbooru.com/character/77720'};
+ const original={source:'chub',source_label:'Chub',source_url:url};
+ assert.deepEqual(core.provenance([bb,original,original]),[{label:'Chub',url,mirror:false},{label:'Botbooru',url:bb.source_url,mirror:true}]);
+ const plain={...bb,source_specific:{origin:'Janitor'},sourced_from_urls:[]};
+ assert.deepEqual(core.provenance([plain])[0],{label:'Janitor',url:null,mirror:false});
+ assert.equal(core.provenance([{...plain,sourced_from_urls:['javascript:bad','https://janitorai.com.evil.test/characters/xxx']}])[0].url,null);
+ assert.equal(core.provenance([{...original,removal:{}}])[0].url,null);
+});
+test('preview uses host skeletons and provider names stay off grid footers',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const src=await readFile(new URL('../client/view.js',import.meta.url),'utf8');
+ const preview=await readFile(new URL('../client/preview.js',import.meta.url),'utf8');
+ assert.equal(src.includes('Reading character…'),false);
+ assert.equal(src.includes('cdx-source'),false);
+ assert.ok(preview.includes('skeletonLines('));
+});
+test('do not confuse a Janitor creator profile with the original card or display a UUID as a name',()=>{
+ const name='https://janitorai.com/profiles/01daa0f4-9de1-4f80-91bd-c259a7052569';
+ assert.equal(core.authorName(name),'JanitorAI profile');
+ assert.equal(core.previewInfo({creator:{name}}).authorUrl,name);
+ assert.equal(core.previewInfo({creator:{name:'https://untrusted.test/profiles/name'}}).authorUrl,null);
+});
+test('catalog uses canonical tags and counts, not duplicate alias rows',()=>{
+ const tags=[{slug:'steampunk',label:'Steampunk',card_count:508},{slug:'steampunk',label:'Steampunk',via_alias:true}];
+ assert.deepEqual(core.catalog({tags}),[{slug:'steampunk',label:'Steampunk',count:508}]);
+ assert.throws(()=>core.catalog({}));
+});
+test('advanced filters preserve a selected source and reject reversed ranges',()=>{
+ const advanced={min_tokens:500,max_tokens:4000,added_after:'2026-01-01',added_before:'2026-02-01'};
+ const params=new URL(core.searchUrl({advanced,source:'chub',nsfw:true})).searchParams;
+ assert.equal(params.get('min_tokens'),'500');assert.equal(params.get('added_before'),'2026-02-01');assert.equal(params.get('source'),'chub');assert.equal(params.has('nsfw'),false);
+ assert.throws(()=>core.searchUrl({advanced:{min_tokens:800,max_tokens:200}}));
+});
+test('the provider declares safe per-account defaults and restores the saved switch',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const manifest=JSON.parse(await readFile(new URL('../manifest.json',import.meta.url),'utf8'));
+ assert.equal(manifest.settings?.nsfw,false);
+ const values=new Map();const settings={get:k=>values.get(k),set:(k,v)=>values.set(k,v)};
+ assert.equal(core.contentSetting(settings),false);
+ core.contentSetting(settings,true);assert.equal(core.contentSetting(settings),true);
+ core.contentSetting(settings,false);assert.equal(core.contentSetting(settings),false);
+});
