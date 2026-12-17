@@ -40,7 +40,9 @@ export class Filters {
             <div class="browse-more-filters u-relative">
             <button id="cdxFiltersBtn" class="glass-btn" title="Filter by character features"><i class="fa-solid fa-sliders"></i> <span>Features</span></button>
             <div id="cdxFiltersDropdown" class="dropdown-menu browse-features-dropdown hidden">
-                <div class="cdx-sources-mobile">${this.sources.body()}<hr class="browse-filter-divider"></div>
+                <div class="cdx-sources-mobile">
+                    <button class="glass-btn cdx-picture-mobile" data-cdx-picture title="Find Cardex cards that use the same picture"><i class="fa-solid fa-image"></i> Search by picture</button>
+                    <hr class="browse-filter-divider">${this.sources.body()}<hr class="browse-filter-divider"></div>
                 ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'library',title:'Library:'}],this.table)}
             </div></div>`;
     }

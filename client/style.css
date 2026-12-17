@@ -18,3 +18,11 @@ html.cl-mobile .browse-tags-dropdown-container:has(#cdxSourcesBtn) { display: no
 #cdxTagsDropdown input[type=number] {width:100px}
 #cdxTagsDropdown .browse-advanced-option {flex-shrink:0}
 #cdxTagsList .browse-tag-filter-item {flex-shrink:0}
+#cdxImageBanner .cdx-image-thumb {width:36px;height:36px;object-fit:cover;border-radius:var(--radius-md);flex-shrink:0}
+#cdxImageBanner {margin-bottom:var(--space-md)}
+html.cl-mobile #cdxImageBanner .browse-author-banner-content {width:100%}
+html.cl-mobile #cdxImageBanner .browse-author-banner-content > span {flex:1;min-width:0;white-space:normal}
+html.cl-mobile #cdxImageBanner #cdxImageText {white-space:normal}
+html.cl-mobile #cdxImageBanner .browse-author-banner-hint {display:none}
+.cdx-picture-mobile {width:calc(100% - 2 * var(--space-sm));margin:var(--space-sm);justify-content:center}
+.browse-search-input-wrapper.cdx-drop {border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}

@@ -98,3 +98,13 @@ test('the provider declares safe per-account defaults and restores the saved swi
  assert.deepEqual(p({sources:[['chub','exclude']],chub:{verified:true}}),{not_source:'chub'});
  assert.deepEqual(p({sources:[]}),{});
 });
+test('picture search: same row shape, closest first, SFW by default, file limits',()=>{
+ const tile=(slug,nsfw)=>({tile:{slug,kind:'character',nsfw,name:slug},distance:0,variant:false});
+ const data={results:[tile('first-aaaaaaaa',false),tile('second-bbbbbbbb',true),tile('third-cccccccc',false)]};
+ assert.deepEqual(core.imageRows(data,false).map(x=>x.id),['first-aaaaaaaa','third-cccccccc']);
+ assert.deepEqual(core.imageRows(data,true).map(x=>x.id),['first-aaaaaaaa','second-bbbbbbbb','third-cccccccc']);
+ assert.throws(()=>core.imageRows({}));
+ assert.throws(()=>core.checkImage({type:'image/svg+xml',size:10}),/PNG/);
+ assert.throws(()=>core.checkImage({type:'image/png',size:21*1024*1024}),/20 MB/);
+ assert.doesNotThrow(()=>core.checkImage({type:'image/webp',size:15000}));
+});

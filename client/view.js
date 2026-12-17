@@ -3,8 +3,8 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber} from '/modules/providers/provider-utils.js';
-import {contentSetting} from './core.js';
-import {search, detail} from './cardex-api.js';
+import {contentSetting,imageRows,checkImage,IMAGE_TYPES} from './core.js';
+import {search, detail, imageSearch} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
 const esc = value => CoreAPI.escapeHtml(String(value));
@@ -33,9 +33,16 @@ export class CardexView extends BrowseView {
             <div class="browse-search-bar">
                 <div class="browse-search-input-wrapper"><i class="fa-solid fa-search"></i>
                     <input type="search" placeholder="Search Cardex characters…" id="cdxQuery" autocomplete="off" aria-label="Search Cardex">
+                    <input type="file" id="cdxImageFile" accept="${IMAGE_TYPES.join(',')}" hidden>
+                    <button class="browse-search-clear" id="cdxImageBtn" title="Search by picture (or drop / paste one here)" aria-label="Search by picture"><i class="fa-solid fa-image"></i></button>
                     <button class="browse-search-submit" aria-label="Search" id="cdxSubmit"><i class="fa-solid fa-arrow-right"></i></button>
                 </div>
-
+            </div>
+            <div id="cdxImageBanner" class="browse-author-banner hidden">
+                <div class="browse-author-banner-content"><img id="cdxImageThumb" class="cdx-image-thumb" alt="">
+                    <span><span id="cdxImageText">Cards with this picture</span> <span class="browse-author-banner-hint">Sources, Tags and Advanced Options don’t apply</span></span></div>
+                <div class="browse-author-banner-actions"><button id="cdxImageChange" class="glass-btn" title="Pick another picture"><i class="fa-solid fa-image"></i> <span>Change</span></button>
+                    <button id="cdxImageClear" class="glass-btn icon-only" title="Back to text search" aria-label="Back to text search"><i class="fa-solid fa-times"></i></button></div>
             </div>
             <div id="cdxStatus" role="status" hidden></div>
             <div id="cdxGrid" class="browse-grid"></div>
@@ -50,7 +57,8 @@ export class CardexView extends BrowseView {
         this.nsfw=contentSetting(this.settings);
         this.query='';
         updateNsfwToggleButton('cdxNsfw',this.nsfw);
-        el('Submit').onclick=()=>{this.query=el('Query').value.trim();this.reload()};
+        el('Submit').onclick=()=>{this.query=el('Query').value.trim();this.clearImage();this.reload()};
+        this.wireImage();
         el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
         el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
         el('Sort').onchange=el('Refresh').onclick=()=>this.reload();
@@ -69,7 +77,55 @@ export class CardexView extends BrowseView {
     }
     canLoadMore(){return this.more && !this.busy}
     hasData(){return !!this.hits?.length}
+    wireImage(){
+        const file=el('ImageFile'),bar=el('Query').closest('.browse-search-input-wrapper');
+        el('ImageBtn').onclick=el('ImageChange').onclick=()=>{file.value='';file.click()};
+        // Phones search through Sigma's own sheet, which has no room for this, so Features carries it there.
+        for(const button of document.querySelectorAll('[data-cdx-picture]')) button.onclick=()=>{
+            el('FiltersDropdown').classList.add('hidden');file.value='';file.click();
+        };
+        file.onchange=()=>file.files[0]&&this.useImage(file.files[0]);
+        el('ImageClear').onclick=()=>{this.clearImage();this.reload()};
+        el('Query').onpaste=e=>{
+            const picture=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
+            if(picture){e.preventDefault();this.useImage(picture)}
+        };
+        bar.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();bar.classList.add('cdx-drop')}};
+        bar.ondragleave=()=>bar.classList.remove('cdx-drop');
+        bar.ondrop=e=>{
+            bar.classList.remove('cdx-drop');
+            const picture=e.dataTransfer?.files?.[0];
+            if(picture){e.preventDefault();this.useImage(picture)}
+        };
+    }
+    useImage(picture){
+        try{checkImage(picture)}catch(error){CoreAPI.showToast(error.message,'error');return}
+        this.clearImage();
+        
+        this.image={file:picture,url:URL.createObjectURL(picture),data:null};
+        el('ImageThumb').src=this.image.url;
+        el('ImageText').textContent='Searching Cardex for this picture…';
+        el('ImageBanner').classList.remove('hidden');
+        this.reload();
+    }
+    clearImage(){
+        if(this.image)URL.revokeObjectURL(this.image.url);
+        this.image=null;
+        el('ImageBanner')?.classList.add('hidden');
+    }
+    async imageHits(signal){
+        const image=this.image;
+        image.data??=await imageSearch(image.file,signal);
+        const hits=imageRows(image.data,this.nsfw);
+        return {hits,more:false};
+    }
+    imageSummary(shown){
+        const all=this.image.data?.results?.length||0, hidden=all-shown;
+        el('ImageText').textContent=!all?'No Cardex cards use this picture'
+            :`${all} card${all===1?'':'s'} with this picture, closest first`+(hidden?` · ${hidden} hidden by SFW or Features`:'');
+    }
     async loadInitial({append=false}={}){
+        if(append && this.image) return;
         if(append && !this.canLoadMore()) return;
         this.controller?.abort();
         const {signal}=this.controller=new AbortController();
@@ -80,7 +136,8 @@ export class CardexView extends BrowseView {
         el('More').hidden=true;
         if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
         try {
-            const result=await search({q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
+            const result=this.image?await this.imageHits(signal)
+                :await search({q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
             if(signal.aborted) return;
 
             const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));
@@ -92,19 +149,22 @@ export class CardexView extends BrowseView {
             this.more=result.more;
             const visible=hits.filter(x=>this.filters.accepts(x));
             this.hits.push(...visible);
+            if(this.image)this.imageSummary(visible.length);
             if(!append) grid.replaceChildren();
             this.paint(visible);
             this.busy=false;
             this.updateLoadMoreVisibility('cdxMore',this.more,this.hasData());
             if(!this.hasData()){
                 status.hidden=false;
-                status.textContent='No matching characters. Try another source or search.';
+                status.textContent=this.image?(this.image.data?.results?.length?'All matches are hidden by SFW or Features. Turn on NSFW or loosen Features to see them.':'No Cardex cards use this picture. Cropped or edited pictures may not match.')
+                    :'No matching characters. Try another source or search.';
                 el('More').hidden=!this.more;
             }
         } catch(error){
             if(signal.aborted) return;
             if(!append) grid.replaceChildren();
             status.hidden=false;
+            if(this.image)el('ImageText').textContent='Picture search failed';
             status.textContent=`Cardex: ${error.message} `;
             const retry=document.createElement('button');
             retry.className='glass-btn';retry.textContent='Retry';retry.onclick=()=>this.reload({append});status.append(retry);
@@ -121,7 +181,7 @@ export class CardexView extends BrowseView {
                 ${hit.nsfw?'<span class="browse-nsfw-badge">NSFW</span>':''}
                 ${badges?`<div class="browse-feature-badges">${badges}</div>`:''}</div>
                 <div class="browse-card-body"><div class="browse-card-name">${esc(hit.name)}</div>
-                <div class="browse-card-creator">${esc(hit.author)}</div>${cardTagsHtml(hit.tags)}</div>
+                ${hit.author?`<div class="browse-card-creator">${esc(hit.author)}</div>`:''}${cardTagsHtml(hit.tags)}</div>
                 <div class="browse-card-footer">
                 <span class="browse-card-stat" title="Tokens"><i class="fa-solid fa-coins"></i> ${formatNumber(hit.tokens)}</span>
                 ${hit.archived?`<span class="browse-card-date" title="First archived"><i class="fa-solid fa-clock"></i> ${esc(dateText(hit.archived))}</span>`:''}</div></div>`;

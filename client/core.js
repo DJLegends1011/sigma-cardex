@@ -149,4 +149,15 @@ export function catalog(data){
 export function contentSetting(settings,value){
     if(typeof value==='boolean')settings.set('nsfw',value);
     return settings.get('nsfw')===true;
+}// Picture search (cardex.zip "By image"): the same row shape, closest match first.
+export const IMAGE_TYPES=['image/png','image/jpeg','image/gif','image/webp'];
+export const IMAGE_MAX=20*1024*1024;
+export function checkImage(file){
+    if(!file||!IMAGE_TYPES.includes(file.type))throw new Error('Pick a PNG, JPEG, GIF or WebP picture.');
+    if(file.size>IMAGE_MAX)throw new Error('That picture is over Cardex’s 20 MB limit.');
+    return file;
+}
+export function imageRows(data,nsfw){
+    if(!Array.isArray(data?.results))throw new Error('Cardex did not return picture matches.');
+    return rows(data.results.map(x=>x?.tile),nsfw);
 }

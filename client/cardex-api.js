@@ -1,9 +1,9 @@
 import {fetchWithProxy} from '/modules/providers/provider-utils.js';
-import {catalog,searchUrl, authorName, previewInfo, pageName, origin, parse, rows, download, asset} from './core.js';
+import {catalog,imageRows,checkImage,searchUrl, authorName, previewInfo, pageName, origin, parse, rows, download, asset} from './core.js';
 
-async function request(url, signal) {
+async function request(url, signal, init={}) {
     const deadline=AbortSignal.timeout(30000);
-    return fetchWithProxy(url,{signal:signal?AbortSignal.any([deadline,signal]):deadline});
+    return fetchWithProxy(url,{...init,signal:signal?AbortSignal.any([deadline,signal]):deadline});
 }
 export async function search(filters,signal) {
     const data=await (await request(searchUrl(filters),signal)).json();
@@ -45,4 +45,12 @@ export async function tagDirectory(q,page,signal){
     if(q)params.set('q',q);
     const data=await (await request(`${origin}/api/v1/tags?${params}`,signal)).json();
     return {tags:catalog(data),more:Number(data.pages)>page};
+}// Sends only the picture the reader picked; Cardex says it compares it in memory and does not keep it.
+// Answers the raw reply so a NSFW or Features change re-filters it without sending the picture again.
+export async function imageSearch(file,signal){
+    checkImage(file);
+    const data=await (await request(`${origin}/api/v1/image-search`,signal,{method:'POST',
+        headers:{'Content-Type':'application/octet-stream'},body:file})).json();
+    imageRows(data,true);
+    return data;
 }
