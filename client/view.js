@@ -3,7 +3,7 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber} from '/modules/providers/provider-utils.js';
-import {sources,contentSetting} from './core.js';
+import {contentSetting} from './core.js';
 import {search, detail} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
@@ -14,7 +14,7 @@ export class CardexView extends BrowseView {
     filters=new Filters(this);
     get gridElementId(){return 'cdxGrid'}
     get previewModalId(){return 'cdxPreview'}
-    get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:'cdxSort',subSort:'cdxSource',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
+    get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:'cdxSort',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
     getSearchInputId(){return 'cdxQuery'}
     _getImageGridIds(){return [this.gridElementId]}
     hitLinkKey(hit){return hit.id}
@@ -23,8 +23,6 @@ export class CardexView extends BrowseView {
         this.filters=new Filters(this);
         return `<div class="browse-sort-container"><select class="glass-select" aria-label="Sort characters" id="cdxSort">
             <option data-icon="fa-solid fa-magnifying-glass" value="">Relevance</option><option value="newest" data-icon="fa-solid fa-calendar-plus">Date added</option></select>
-                <select class="glass-select" aria-label="Source" id="cdxSource"><option value="">All sources</option>
-                ${Object.entries(sources).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>
             </div>
             ${this.filters.markup()}
             <button id="cdxNsfw" class="glass-btn nsfw-toggle">SFW</button>
@@ -48,7 +46,6 @@ export class CardexView extends BrowseView {
         super.init();
         this.filters.attach();
         CoreAPI.initCustomSelect(el('Sort'));
-        CoreAPI.initCustomSelect(el('Source'));
         this.hits=[];
         this.nsfw=contentSetting(this.settings);
         this.query='';
@@ -56,7 +53,6 @@ export class CardexView extends BrowseView {
         el('Submit').onclick=()=>{this.query=el('Query').value.trim();this.reload()};
         el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
         el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
-        el('Source').onchange=()=>{el('MobileSource').value=el('Source').value;this.reload()};
         el('Sort').onchange=el('Refresh').onclick=()=>this.reload();
         el('Nsfw').onclick=()=>{
             this.nsfw=contentSetting(this.settings,!this.nsfw);
@@ -84,7 +80,7 @@ export class CardexView extends BrowseView {
         el('More').hidden=true;
         if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
         try {
-            const result=await search({q:this.query,source:el('Source').value,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
+            const result=await search({q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
             if(signal.aborted) return;
 
             const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));

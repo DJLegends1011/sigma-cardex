@@ -5,10 +5,27 @@ export const sources = {
     risuai:'RisuAI', venusai:'VenusAI', pygmalion:'Pygmalion', webring:'Webring', backyard:'Backyard',
     booru:'booru.plus', generic:'Other', nyaime:'Nyaime', aicc:'AICC',
 };
-export function searchUrl({q='', source='', page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
+// Cardex takes one list: source=a,b or not_source=a,b. Included sources win over excluded ones.
+export function sourceParams(picked=new Map(), chub={}){
+    const out={};
+    for(const id of picked.keys()) if(!Object.hasOwn(sources,id)) throw new Error('Unknown source');
+    const of=state=>[...picked].filter(([,v])=>v===state).map(([id])=>id);
+    const include=of('include'), exclude=of('exclude');
+    if(include.length) out.source=include.join(',');
+    else if(exclude.length) out.not_source=exclude.join(',');
+    if(chubOnly(picked)){
+        if(chub.recommended) out.chub_recommended='true';
+        if(chub.verified||chub.recommended) out.chub_verified='true';
+    }
+    return out;
+}
+export function chubOnly(picked=new Map()){
+    const include=[...picked].filter(([,v])=>v==='include');
+    return include.length===1 && include[0][0]==='chub';
+}
+export function searchUrl({q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
     const params = new URLSearchParams({kind:'character', page:String(page)});
-    if (source && !Object.hasOwn(sources,source)) throw new Error('Unknown source');
-    if (source) params.set('source',source);
+    for(const [key,value] of Object.entries(sourceParams(picked,chub))) params.set(key,value);
     if (q.trim()) params.set('q',q.trim());
     for (const [state,key] of [['include','tags'],['exclude','not_tags']]) {
         const selected=[...tags].filter(([,v])=>v===state).map(([slug])=>slug);

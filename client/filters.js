@@ -1,4 +1,5 @@
 import {tagDirectory} from './cardex-api.js';
+import {Sources} from './sources.js';
 import {formatNumber} from '/modules/providers/provider-utils.js';
 import CoreAPI from '/modules/core-api.js';
 import {featureFilterState, renderFeatureFilterItems, libraryFeatureRows, activeFeatureRows, featurePasses,
@@ -13,6 +14,7 @@ export class Filters {
     items=[];
     constructor(view){
         this.view=view;
+        this.sources=new Sources(view);
         this.table=[
             {key:'hideForks',id:'cdxHideForks',section:'content',label:'Hide forks',icon:'fa-code-fork'},
             {key:'hideRemoved',id:'cdxHideRemoved',section:'content',label:'Hide removed listings',icon:'fa-eye-slash',exclude:x=>x.removed},
@@ -21,7 +23,8 @@ export class Filters {
         this.state=featureFilterState(this.table);
     }
     markup(){
-        return `<div class="browse-tags-dropdown-container u-relative">
+        return `${this.sources.button()}
+            <div class="browse-tags-dropdown-container u-relative">
             <button id="cdxTagsBtn" class="glass-btn" title="Tag filters"><i class="fa-solid fa-tags"></i> <span>Tags</span></button>
             <div id="cdxTagsDropdown" class="dropdown-menu browse-tags-dropdown hidden">
                 <div class="browse-tags-search-row"><input type="search" id="cdxTagsSearch" placeholder="Search tags…" autocomplete="off">
@@ -37,15 +40,12 @@ export class Filters {
             <div class="browse-more-filters u-relative">
             <button id="cdxFiltersBtn" class="glass-btn" title="Filter by character features"><i class="fa-solid fa-sliders"></i> <span>Features</span></button>
             <div id="cdxFiltersDropdown" class="dropdown-menu browse-features-dropdown hidden">
-                <label class="cdx-source-mobile"><select id="cdxMobileSource" class="glass-select" aria-label="Source"></select></label>
+                <div class="cdx-sources-mobile">${this.sources.body()}<hr class="browse-filter-divider"></div>
                 ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'library',title:'Library:'}],this.table)}
             </div></div>`;
     }
     attach(){
-        const mobile=el('MobileSource'), source=el('Source');
-        mobile.replaceChildren(...Array.from(source.options,o=>o.cloneNode(true)));
-        mobile.onchange=()=>{source.value=mobile.value;source._customSelect?.update?.();this.view.reload()};
-        const pairs=['Tags','Filters'].map(key=>({dropdownId:`cdx${key}Dropdown`,buttonId:`cdx${key}Btn`}));
+        const pairs=['Sources','Tags','Filters'].map(key=>({dropdownId:`cdx${key}Dropdown`,buttonId:`cdx${key}Btn`}));
         for(const pair of pairs){
             const menu=document.getElementById(pair.dropdownId);
             document.getElementById(pair.buttonId).onclick=e=>{
@@ -61,6 +61,7 @@ export class Filters {
         this.view.wireFeatureFilters(this.table,this.state,()=>this.view.reload(),{
             badge:()=>setFilterCount(el('FiltersBtn'),'Features',countActiveFeatures(this.table,this.state))});
         const prefs=this.view.settings;
+        this.sources.attach(prefs);
         const saved=prefs.get('starredTags');
         for(const t of Array.isArray(saved)?saved:[])if(t?.slug&&t.label)this.stars.set(t.slug,t);
         this.advanced={...prefs.get('advanced')};

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 const core = await import('../client/core.js').catch(e=>{if(e.code!=='ERR_MODULE_NOT_FOUND') throw e; return {}});
 test('search encodes literal input, source, page and safe defaults',()=>{
  assert.equal(typeof core.searchUrl,'function');
- const url=new URL(core.searchUrl({q:'A & B',source:'risuai',page:2}));
+ const url=new URL(core.searchUrl({q:'A & B',sources:new Map([['risuai','include']]),page:2}));
  assert.equal(url.origin,'https://cardex.zip');
  assert.deepEqual(Object.fromEntries(url.searchParams),{kind:'character',page:'2',source:'risuai',q:'A & B',nsfw:'exclude'});
- assert.throws(()=>core.searchUrl({source:'fake'}));
+ assert.throws(()=>core.searchUrl({sources:new Map([['fake','include']])}));
 });
 test('restrict card and asset URLs; hide explicit and non-character hits by default',()=>{
  assert.equal(core.parse('https://cardex.zip/c/clockwork-memory-6f8253a1'),'clockwork-memory-6f8253a1');
@@ -75,7 +75,7 @@ test('catalog uses canonical tags and counts, not duplicate alias rows',()=>{
 });
 test('advanced filters preserve a selected source and reject reversed ranges',()=>{
  const advanced={min_tokens:500,max_tokens:4000,added_after:'2026-01-01',added_before:'2026-02-01'};
- const params=new URL(core.searchUrl({advanced,source:'chub',nsfw:true})).searchParams;
+ const params=new URL(core.searchUrl({advanced,sources:new Map([['chub','include']]),nsfw:true})).searchParams;
  assert.equal(params.get('min_tokens'),'500');assert.equal(params.get('added_before'),'2026-02-01');assert.equal(params.get('source'),'chub');assert.equal(params.has('nsfw'),false);
  assert.throws(()=>core.searchUrl({advanced:{min_tokens:800,max_tokens:200}}));
 });
@@ -87,4 +87,14 @@ test('the provider declares safe per-account defaults and restores the saved swi
  assert.equal(core.contentSetting(settings),false);
  core.contentSetting(settings,true);assert.equal(core.contentSetting(settings),true);
  core.contentSetting(settings,false);assert.equal(core.contentSetting(settings),false);
+});test('sources behave like Cardex: one list, include wins, Chub flags only for Chub alone',()=>{
+ const p=x=>core.sourceParams(new Map(x.sources),x.chub);
+ assert.deepEqual(p({sources:[['chub','include'],['botbooru','include']]}),{source:'chub,botbooru'});
+ assert.deepEqual(p({sources:[['chub','exclude'],['botbooru','exclude']]}),{not_source:'chub,botbooru'});
+ assert.deepEqual(p({sources:[['chub','include'],['botbooru','exclude']]}),{source:'chub'});
+ assert.deepEqual(p({sources:[['chub','include']],chub:{verified:true}}),{source:'chub',chub_verified:'true'});
+ assert.deepEqual(p({sources:[['chub','include']],chub:{recommended:true}}),{source:'chub',chub_recommended:'true',chub_verified:'true'});
+ assert.deepEqual(p({sources:[['chub','include'],['wyvern','include']],chub:{verified:true}}),{source:'chub,wyvern'});
+ assert.deepEqual(p({sources:[['chub','exclude']],chub:{verified:true}}),{not_source:'chub'});
+ assert.deepEqual(p({sources:[]}),{});
 });
