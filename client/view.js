@@ -211,7 +211,16 @@ export class CardexView extends BrowseView {
         const {signal}=this.previewRequest=new AbortController();
         const modal=el('Preview'),body=el('Body'),button=el('Import');
         el('Name').textContent=hit.name;
-        el('Avatar').src=hit.avatar||placeholder;
+        const avatar=el('Avatar');
+        avatar.src=hit.avatar||placeholder;
+        // Full-size cover for the viewer, like Botbooru's: the thumb until the card's detail names the original.
+        avatar.dataset.full=hit.picture||'';
+        avatar.onclick=e=>{
+            if(document.documentElement.classList.contains('cl-mobile'))return; // phones: Sigma's own avatarTap
+            if(!hit.avatar)return;
+            e.stopPropagation();
+            BrowseView.openAvatarViewer(avatar.dataset.full||avatar.src,avatar.src);
+        };
         el('Meta').textContent='';
         el('Open').href=this.provider.getCharacterUrl(hit);
         el('Close').onclick=()=>this.closePreview();
@@ -223,6 +232,7 @@ export class CardexView extends BrowseView {
         try {
             const item=hit.definition?hit:await detail(hit.id,signal);
             if(signal.aborted)return;
+            if(item.picture)avatar.dataset.full=item.picture;
             paintPreview(body,item,hit);
             if(!item.json) return;
             const stamp=()=>this.stampImportButton(button,{inLibrary:this.isHitInLibrary(hit),possibleMatch:!!this.possibleMatchTierFor(hit)?.show});

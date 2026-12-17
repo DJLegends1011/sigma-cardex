@@ -36,7 +36,7 @@ export default {
         provider.view.settings=ctx.settings;
         await ctx.providers.register(provider,{name:'Cardex',extNamespace:'cardex',hosts:['cardex.zip'],
             searchPrefixes:['cardex'],icon:'fa-solid fa-layer-group',iconUrl:'https://cardex.zip/apple-touch-icon.png',dir:null,browseCss:false,
-            beta:true,avatarTap:{imgId:'cdxAvatar'}});
+            beta:true,avatarTap:{imgId:'cdxAvatar',dataFull:true}});
         this.view=provider.view;
     },
     dispose(){this.view?.deactivate()}
