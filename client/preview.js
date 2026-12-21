@@ -56,7 +56,7 @@ export function paintPreview(body,item,hit,loading=false){
     if(item.forks) stats.push(`<div class="browse-stat"><i class="fa-solid fa-code-fork"></i> ${formatNumber(item.forks)} forks</div>`);
     const sections=fields.filter(([id,key])=>loading?Object.hasOwn(placeholders,id):typeof d[key]==='string'&&d[key].trim());
     // Only static field definitions and escaped labels enter the template. Card text uses the host's secure renderers below.
-    body.innerHTML=`${!loading&&!item.json?`<p>${item.removed?'All original listings were removed. Import unavailable.':'No public card export available.'}</p>`:''}
+    body.innerHTML=`${!loading&&!item.json?`<p>${item.live?.length?'Cardex has no copy to download; Import uses the original site.':'No public card export available.'}</p>`:''}
         ${tagLine?'<div class="browse-char-tagline"><i class="fa-solid fa-quote-left"></i><div class="browse-tagline-text"></div></div>':''}
         <div class="browse-char-meta-grid"><div class="browse-char-stats">${stats.join('')}</div>
         <div class="browse-char-tags">${(item.tags.length?item.tags:hit.tags||[]).map(tag=>`<span class="browse-tag">${esc(tag)}</span>`).join('')}</div></div>

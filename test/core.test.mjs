@@ -119,3 +119,17 @@ test('dragged cover: link from uri-list or <img>, picture type from header or na
  assert.equal(core.pictureType('','https://x.test/a.JPG?x'),'image/jpeg');
  assert.equal(core.pictureType('text/html','https://x.test/a'),'text/html');
 });
+test('download priority: live originals main-first, removed and foreign hosts dropped; removed cards keep the archive',()=>{
+ const o=(source,url,removal=null,path='/'+source)=>({source,source_label:source,source_url:url,removal,path});
+ const data={main_origin:{path:'/chub'},origins:[
+   o('janitorai','https://janitorai.com/characters/437af88b-f84d-4a2b-8850-52828be6db7f'),
+   o('chub','https://chub.ai/characters/a/b'),
+   o('wyvern','https://wyvern.chat/characters/x',{removed_confirmed_at:'2026-12-21'}),
+   o('pygmalion','https://evil.test/characters/x'),
+   o('botbooru','https://botbooru.com/character/1')]};
+ assert.deepEqual(core.liveOrigins(data).map(x=>x.source),['chub','janitorai','botbooru']);
+ assert.deepEqual(core.liveOrigins({}),[]);
+ const file={hidden:false,censored:false,downloads:{json:'/api/v1/download/'+'a'.repeat(64)+'?mode=json'}};
+ assert.ok(core.download({card:{kind:'character',all_origins_removed:true},files:[file]}));
+ assert.equal(core.download({card:{kind:'character',hidden:true},files:[file]}),null);
+});

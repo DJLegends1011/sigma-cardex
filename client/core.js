@@ -66,10 +66,12 @@ export function rows(list, nsfw) {
 }
 export function download(detail) {
     const c=detail?.card;
-    if (!c || c.hidden || c.unlisted || c.all_origins_removed || c.kind!=='character') return null;
+    // A card gone from every site is what the archive is for: its copy stays importable.
+    if (!c || c.hidden || c.unlisted || c.kind!=='character') return null;
     for (const f of detail.files||[]) {
         const path=f.downloads?.json;
-        if (!f.hidden && !f.censored && /^\/api\/v1\/download\/[a-f0-9]{64}\?mode=json(?:&tags=[a-f0-9]{64})?$/.test(path)) return origin+path;
+        // Cardex's Cloudflare answers the tags= variant with 403 for Sigma's proxy (seen 2026-12-20); the plain export carries the same card.
+        if (!f.hidden && !f.censored && /^\/api\/v1\/download\/[a-f0-9]{64}\?mode=json(?:&tags=[a-f0-9]{64})?$/.test(path)) return origin+path.replace(/&tags=[a-f0-9]{64}$/,'');
     }
     return null;
 }
@@ -100,7 +102,8 @@ export function requireNamespace(inventory) {
     if(!Array.isArray(inventory?.namespaces)) throw new Error('Cannot verify Sigma provider links. Check your Sigma version and connection.');
     if(!inventory.namespaces.includes('cardex')) throw new Error('Restart the Sigma server once after installing Cardex, then refresh this tab to enable linked imports.');
 }
-// Display-only provenance. Never use a supplied source URL for a request or a library link.
+// A supplied source URL is shown, or handed to a Sigma provider's own parseUrl (which accepts only its own
+// pages); it is never fetched as-is or stored as a library link.
 const sites={janitorai:['janitorai.com'],chub:['chub.ai','characterhub.org'],botbooru:['botbooru.com'],
     risuai:['realm.risuai.net','risuai.net'],crushon:['crushon.ai'],char_tavern:['character-tavern.com'],
     pygmalion:['pygmalion.chat'],wyvern:['wyvern.chat'],pephop:['pephop.ai'],caveduck:['caveduck.io'],
@@ -173,4 +176,16 @@ export function pictureType(contentType,url){
     if(IMAGE_TYPES.includes(type))return type;
     const ext=String(url).split(/[?#]/)[0].match(/\.(png|jpe?g|gif|webp)$/i)?.[1]?.toLowerCase();
     return ext?(ext==='jpg'?'image/jpeg':`image/${ext}`):type||'application/octet-stream';
+}
+// Roon's download priority: the live originals Cardex knows, main one first; removed listings never.
+export function liveOrigins(data){
+    const list=Array.isArray(data?.origins)?data.origins:[];
+    const main=data?.main_origin?.path;
+    const out=[];
+    for(const o of [...list].sort((a,b)=>Number(b?.path===main)-Number(a?.path===main))){
+        if(!o||o.removal||o.serves_card===false)continue;
+        const url=checkedUrl(o.source_url,o.source);
+        if(url&&!out.some(x=>x.url===url))out.push({source:o.source,label:o.source_label||o.source,url});
+    }
+    return out;
 }

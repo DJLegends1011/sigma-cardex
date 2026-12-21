@@ -234,14 +234,71 @@ export class CardexView extends BrowseView {
             if(signal.aborted)return;
             if(item.picture)avatar.dataset.full=item.picture;
             paintPreview(body,item,hit);
-            if(!item.json) return;
+            if(!item.json && !item.live?.length) return;
             const stamp=()=>this.stampImportButton(button,{inLibrary:this.isHitInLibrary(hit),possibleMatch:!!this.possibleMatchTierFor(hit)?.show});
             button.disabled=false;stamp();this.trackPreview(stamp,hit);
-            const info={name:item.name,creator:item.author,fullPath:item.id};
-            button.onclick=()=>this.importFromPreview({button,hit,provider:'cardex',id:item.id,data:item,
-                probe:{...info,providerId:'cardex',externalId:item.id},dialog:{...info,avatarUrl:item.avatar||placeholder},
-                closePreview:()=>{if(!signal.aborted)this.closePreview()}});
+            button.title=this.importTitle(item);
+            button.onclick=()=>this.importRouted({button,hit,item,signal});
         } catch(error){if(!signal.aborted){body.setAttribute('aria-busy','false');body.textContent=error.message}}
+    }
+    // Which Sigma site would take this origin: one the reader has on, that imports and reads the link itself.
+    originalFor(origin){
+        for(const site of this.sites?.()||[]){
+            if(!site.listed||site.id==='cardex')continue;
+            const provider=CoreAPI.getProvider(site.id);
+            if(!provider?.supportsImport||!provider.canHandleUrl?.(origin.url))continue;
+            const id=provider.parseUrl?.(origin.url);
+            if(id)return {provider,id,origin};
+        }
+        return null;
+    }
+    importTitle(item){
+        const first=(item.live||[]).map(o=>this.originalFor(o)).find(Boolean);
+        if(first)return `Import from ${first.provider.name}${item.json?'; the Cardex archive if it is gone there':''}`;
+        return item.json?'Import the Cardex archive':'';
+    }
+    importCardex({button,hit,item,signal}){
+        const info={name:item.name,creator:item.author,fullPath:item.id};
+        return this.importFromPreview({button,hit,provider:'cardex',id:item.id,data:item,
+            probe:{...info,providerId:'cardex',externalId:item.id},dialog:{...info,avatarUrl:item.avatar||placeholder},
+            closePreview:()=>{if(!signal.aborted)this.closePreview()}});
+    }
+    // Roon's priority: the original through the reader's own provider while it is up; the archive once it is gone.
+    // A sign-in failure or an outage is not "gone": the reader decides then.
+    async importRouted({button,hit,item,signal}){
+        if(button.disabled)return;
+        const before=button.innerHTML,gone=[],unsure=[];
+        try{
+            for(const origin of item.live||[]){
+                const target=this.originalFor(origin);
+                if(!target)continue;
+                const name=target.provider.name;
+                button.disabled=true;
+                button.innerHTML=`<i class="fa-solid fa-spinner fa-spin"></i> Checking ${esc(name)}...`;
+                let card;
+                try{card=await target.provider.fetchRemoteCard({id:target.id,fullPath:target.id})}
+                catch(error){if(signal.aborted)return;unsure.push(`${name}: ${error?.message||error}`);continue}
+                if(signal.aborted)return;
+                if(!card){gone.push(name);continue}
+                button.disabled=false;button.innerHTML=before;
+                const info={name:item.name,creator:item.author,fullPath:target.id};
+                return await this.importFromPreview({button,hit,provider:target.provider.id,id:target.id,data:null,label:name,
+                    probe:{...info,providerId:target.provider.id,externalId:target.id},
+                    dialog:{...info,avatarUrl:item.avatar||placeholder,site:name},
+                    closePreview:()=>{if(!signal.aborted)this.closePreview()}});
+            }
+        } finally {if(!signal.aborted&&button.innerHTML.includes('Checking')){button.disabled=false;button.innerHTML=before}}
+        if(!item.json){
+            CoreAPI.showToast(unsure.length?`Could not reach the original (${unsure.join('; ')}), and Cardex has no copy to download.`:'The original is gone and Cardex has no copy to download.','error',8000);
+            return null;
+        }
+        if(unsure.length){
+            const go=await CoreAPI.showConfirm({title:'Original site not reachable',
+                message:`Couldn't check the original: ${unsure.join('; ')}. That can be a sign-in or an outage, not a removal. Import the Cardex archive instead?`,
+                icon:'fa-solid fa-triangle-exclamation',confirmLabel:'Import Cardex archive'});
+            if(go!==true||signal.aborted)return null;
+        } else if(gone.length) CoreAPI.showToast(`Gone from ${gone.join(' and ')}: importing the Cardex archive`,'info');
+        return this.importCardex({button,hit,item,signal});
     }
     closePreview(){
         if(this.previewRequest){
