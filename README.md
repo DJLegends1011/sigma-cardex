@@ -1,4 +1,4 @@
-# Cardex · 0.8.0 — provider preview
+# Cardex · 0.8.1 — provider preview
 
 Tested with Project Σ 1.7.0 (6e737b4), Node 24.13.0. Client-only. No core edits or additional dependencies.
 

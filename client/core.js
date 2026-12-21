@@ -106,7 +106,7 @@ export function requireNamespace(inventory) {
 // pages); it is never fetched as-is or stored as a library link.
 const sites={janitorai:['janitorai.com'],chub:['chub.ai','characterhub.org'],botbooru:['botbooru.com'],
     risuai:['realm.risuai.net','risuai.net'],crushon:['crushon.ai'],char_tavern:['character-tavern.com'],
-    pygmalion:['pygmalion.chat'],wyvern:['wyvern.chat'],pephop:['pephop.ai'],caveduck:['caveduck.io'],
+    pygmalion:['pygmalion.chat'],wyvern:['wyvern.chat','app.wyvern.chat'],pephop:['pephop.ai'],caveduck:['caveduck.io'],
     venusai:['venuschat.ai'],backyard:['backyard.ai'],catbox:['files.catbox.moe'],booru:['booru.plus']};
 function checkedUrl(raw,site){
     try {
