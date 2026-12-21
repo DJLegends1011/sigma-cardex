@@ -1,7 +1,7 @@
 import {ProviderBase} from '/modules/providers/provider-interface.js';
 import {importFromPng} from '/modules/providers/provider-utils.js';
-import {origin,parse,requireNamespace} from './core.js';
-import {detail,isDetail,readCard,portrait} from './cardex-api.js';
+import {origin,parse,requireNamespace,resultPicture} from './core.js';
+import {detail,isDetail,readCard,portrait,pictureFromUrl} from './cardex-api.js';
 import {CardexView} from './view.js';
 
 class Cardex extends ProviderBase {
@@ -39,6 +39,27 @@ export default {
             searchPrefixes:['cardex'],icon:'fa-solid fa-layer-group',iconUrl:'https://cardex.zip/apple-touch-icon.png',dir:null,browseCss:false,
             beta:true,avatarTap:{imgId:'cdxAvatar',dataFull:true}});
         this.view=provider.view;
+        // A button on every Online site's results and previews: the same picture on Cardex, in Cardex's own view.
+        ctx.ui.contribute('browse.result.action',{id:'find',label:'Find on Cardex',icon:'fa-images',
+            run:context=>this.findOnCardex(ctx,provider,context)});
+    },
+    async findOnCardex(ctx,provider,{hit,providerId,anchor,surface}){
+        const {CoreAPI}=ctx;
+        const box=anchor?.closest('.browse-card')||anchor?.closest('.modal-overlay');
+        const img=box?.querySelector('.browse-card-image img, .browse-char-avatar');
+        const url=resultPicture([img?.dataset.full,img?.dataset.src,img?.currentSrc||img?.src],hit,location.href)
+            ||resultPicture([CoreAPI.getProvider(providerId)?.getResultAvatarUrl?.(hit)],null,location.href);
+        if(!url){CoreAPI.showToast('Cardex: this result has no picture to search with','info');return}
+        let picture;
+        try{picture=await pictureFromUrl(url)}
+        catch{CoreAPI.showToast('Cardex: could not load this picture','error');return}
+        // online.open switches Online to Cardex but leaves the other site's preview open over it: close it through that site's own view
+        if(providerId!=='cardex' && surface==='preview')CoreAPI.getProvider(providerId)?.browseView?.closePreview?.();
+        if(providerId!=='cardex' && !await ctx.commands.run('online.open',{provider:'cardex'})){
+            CoreAPI.showToast('Switch Cardex on in Settings › Online to search by picture','info');return;
+        }
+        if(providerId==='cardex')provider.view.closePreview();
+        provider.view.useImage(picture);
     },
     dispose(){this.view?.deactivate()}
 };

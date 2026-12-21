@@ -189,3 +189,15 @@ export function liveOrigins(data){
     }
     return out;
 }
+// The picture a result shows, for "Find on Cardex": the one drawn on the card or preview first (what the
+// reader pressed beside), else a row field the sites use for it. Only web or same-page links.
+const pictureKeys=['avatarUrl','avatar_url','avatar','imageUrl','image_url','image','thumbnailUrl','thumbnail','thumb_url','cover','coverUrl','picture','portrait'];
+export function resultPicture(shown,hit,base){
+    const ok=raw=>{
+        if(typeof raw!=='string'||!raw||raw.startsWith('data:')||/\/img\/no-portrait\.png$/.test(raw))return null;
+        try{const url=new URL(raw,base);return /^https?:$/.test(url.protocol)?url.href:null}catch{return null}
+    };
+    for(const raw of shown||[]){const url=ok(raw);if(url)return url}
+    for(const key of pictureKeys){const url=ok(hit?.[key]);if(url)return url}
+    return null;
+}

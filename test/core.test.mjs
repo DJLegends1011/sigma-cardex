@@ -133,3 +133,10 @@ test('download priority: live originals main-first, removed and foreign hosts dr
  assert.ok(core.download({card:{kind:'character',all_origins_removed:true},files:[file]}));
  assert.equal(core.download({card:{kind:'character',hidden:true},files:[file]}),null);
 });
+test('find on cardex: the shown picture first, then a row field; placeholders and odd links skipped',()=>{
+ const base='http://127.0.0.1:7788/library.html';
+ assert.equal(core.resultPicture(['data:image/gif;base64,x','/img/no-portrait.png','https://a.test/p.webp'],{avatarUrl:'https://b.test/x.png'},base),'https://a.test/p.webp');
+ assert.equal(core.resultPicture([undefined,''],{avatar_url:'https://b.test/x.png'},base),'https://b.test/x.png');
+ assert.equal(core.resultPicture(['/api/proxy/x'],{},base),'http://127.0.0.1:7788/api/proxy/x');
+ assert.equal(core.resultPicture(['javascript:alert(1)'],{image:'file:///c'},base),null);
+});
