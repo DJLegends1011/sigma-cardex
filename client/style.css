@@ -26,3 +26,10 @@ html.cl-mobile #cdxImageBanner #cdxImageText {white-space:normal}
 html.cl-mobile #cdxImageBanner .browse-author-banner-hint {display:none}
 .cdx-picture-mobile {width:calc(100% - 2 * var(--space-sm));margin:var(--space-sm);justify-content:center}
 .browse-search-input-wrapper.cdx-drop {border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cdx-relink-dialog .cdx-relink-row {display:grid;grid-template-columns:auto 1fr auto;gap:var(--space-sm) var(--space-md);align-items:center;padding:var(--space-sm) 0;border-bottom:1px solid var(--cl-ghost-mid, rgba(255,255,255,.08))}
+.cdx-relink-dialog .cdx-relink-site {font-weight:600}
+.cdx-relink-dialog .cdx-relink-url {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-secondary);font-size:.9em}
+.cdx-relink-dialog .cdx-relink-status {margin:0 0 var(--space-md)}
+.cdx-relink-dialog .cdx-relink-hint {margin:var(--space-md) 0 0;color:var(--text-secondary);font-size:.9em}
+html.cl-mobile .cdx-relink-dialog .cdx-relink-row {grid-template-columns:1fr auto}
+html.cl-mobile .cdx-relink-dialog .cdx-relink-url {grid-column:1 / -1;grid-row:2}

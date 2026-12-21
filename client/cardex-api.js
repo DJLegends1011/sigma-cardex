@@ -64,3 +64,14 @@ export async function pictureFromUrl(url,signal){
     const type=pictureType(blob.type||response.headers.get('content-type'),url);
     return new File([blob],'dropped-picture',{type});
 }
+// Cardex's record for a card slug or a site origin (/api/v1/origins/<source>/<id>); null when it has none.
+export async function lookup(target,signal){
+    const path=target?.card?`/api/v1/cards/${encodeURIComponent(target.card)}`
+        :target?.origin?`/api/v1/origins/${target.origin.split('/').map(encodeURIComponent).join('/')}`:null;
+    if(!path)return null;
+    try{
+        const data=await (await request(origin+path,signal)).json();
+        const c=data?.card;
+        return c && !c.hidden && !c.unlisted && c.kind==='character'?data:null;
+    } catch(error){if(error?.status===404)return null;throw error}
+}

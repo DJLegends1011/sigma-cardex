@@ -3,6 +3,7 @@ import {importFromPng} from '/modules/providers/provider-utils.js';
 import {origin,parse,requireNamespace,resultPicture} from './core.js';
 import {detail,isDetail,readCard,portrait,pictureFromUrl} from './cardex-api.js';
 import {CardexView} from './view.js';
+import {wireRelink} from './relink.js';
 
 class Cardex extends ProviderBase {
     view=new CardexView(this);
@@ -42,6 +43,7 @@ export default {
         // A button on every Online site's results and previews: the same picture on Cardex, in Cardex's own view.
         ctx.ui.contribute('browse.result.action',{id:'find',label:'Find on Cardex',icon:'fa-images',
             run:context=>this.findOnCardex(ctx,provider,context)});
+        wireRelink(ctx,provider.view);
     },
     async findOnCardex(ctx,provider,{hit,providerId,anchor,surface}){
         const {CoreAPI}=ctx;

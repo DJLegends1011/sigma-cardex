@@ -201,3 +201,24 @@ export function resultPicture(shown,hit,base){
     for(const key of pictureKeys){const url=ok(hit?.[key]);if(url)return url}
     return null;
 }
+// Relinking: where Cardex files a library card's current link. A Cardex link is its card; a site's page
+// is one of Cardex's origins (/api/v1/origins/<source>/<id>), JannyAI's mirror under JanitorAI's id.
+export function cardexLookup(raw){
+    let u;try{u=new URL(raw)}catch{return null}
+    if(u.protocol!=='https:')return null;
+    const host=u.hostname.replace(/^www\./,''),p=u.pathname;
+    let m;
+    if(host==='cardex.zip'&&(m=p.match(/^\/c\/([\w-]{1,240})\/?$/)))return {card:m[1]};
+    const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+    const rules=[
+        [['janitorai.com','jannyai.com'],new RegExp(`^/characters?/(${uuid})`,'i'),x=>`janitorai/${x[1].toLowerCase()}`],
+        [['chub.ai','characterhub.org'],/^\/(?:characters\/)?([^/]+)\/([^/]+)\/?$/,x=>`chub/${x[1]}/${x[2]}`],
+        [['botbooru.com'],/^\/(?:character|posts?)\/(\d+)/,x=>`botbooru/character/${x[1]}`],
+        [['character-tavern.com'],/^\/character\/([^/]+)\/([^/]+)/,x=>`char_tavern/${x[1]}/${x[2]}`],
+        [['pygmalion.chat'],new RegExp(`^/characters?/(${uuid})`,'i'),x=>`pygmalion/${x[1]}`],
+        [['wyvern.chat','app.wyvern.chat'],/^\/characters?\/([\w-]+)/,x=>`wyvern/${x[1]}`],
+        [['realm.risuai.net'],new RegExp(`^/character/(${uuid})`,'i'),x=>`risuai/${x[1]}`],
+    ];
+    for(const [hosts,re,make] of rules)if(hosts.includes(host)&&(m=p.match(re)))return {origin:make(m)};
+    return null;
+}

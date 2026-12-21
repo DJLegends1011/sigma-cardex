@@ -140,3 +140,16 @@ test('find on cardex: the shown picture first, then a row field; placeholders an
  assert.equal(core.resultPicture(['/api/proxy/x'],{},base),'http://127.0.0.1:7788/api/proxy/x');
  assert.equal(core.resultPicture(['javascript:alert(1)'],{image:'file:///c'},base),null);
 });
+test('relink lookup: a card link to the Cardex origin path',()=>{
+ const id='437af88b-f84d-4a2b-8850-52828be6db7f';
+ assert.deepEqual(core.cardexLookup('https://cardex.zip/c/penny-02ea30e8'),{card:'penny-02ea30e8'});
+ assert.deepEqual(core.cardexLookup(`https://janitorai.com/characters/${id}_anna`),{origin:`janitorai/${id}`});
+ assert.deepEqual(core.cardexLookup(`https://jannyai.com/characters/${id}_character-anna`),{origin:`janitorai/${id}`});
+ assert.deepEqual(core.cardexLookup('https://chub.ai/characters/Anonymous/pokemon-trainer-penny-d9a999c68d6f'),{origin:'chub/Anonymous/pokemon-trainer-penny-d9a999c68d6f'});
+ assert.deepEqual(core.cardexLookup('https://botbooru.com/character/105954'),{origin:'botbooru/character/105954'});
+ assert.deepEqual(core.cardexLookup('https://character-tavern.com/character/sillylillie2026/serial_designation_v'),{origin:'char_tavern/sillylillie2026/serial_designation_v'});
+ assert.deepEqual(core.cardexLookup('https://app.wyvern.chat/characters/_U2Va2VmaULa734r6kYPqJ'),{origin:'wyvern/_U2Va2VmaULa734r6kYPqJ'});
+ assert.equal(core.cardexLookup('http://chub.ai/characters/a/b'),null);
+ assert.equal(core.cardexLookup('https://evil.test/characters/a/b'),null);
+ assert.deepEqual(core.liveOrigins({origins:[{source:'wyvern',source_url:'https://app.wyvern.chat/characters/x',removal:null}]}).map(x=>x.url),['https://app.wyvern.chat/characters/x']);
+});
