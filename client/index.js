@@ -43,6 +43,9 @@ export default {
         // A button on every Online site's results and previews: the same picture on Cardex, in Cardex's own view.
         ctx.ui.contribute('browse.result.action',{id:'find',label:'Find on Cardex',icon:'fa-images',
             run:context=>this.findOnCardex(ctx,provider,context)});
+        // The same search from the library, by the character's own picture.
+        ctx.ui.contribute('character.action',{id:'find',label:'Find on Cardex by picture',icon:'fa-images',
+            run:({character})=>this.findCharacter(ctx,provider,character)});
         wireRelink(ctx,provider.view);
     },
     async findOnCardex(ctx,provider,{hit,providerId,anchor,surface}){
@@ -61,6 +64,16 @@ export default {
             CoreAPI.showToast('Switch Cardex on in Settings › Online to search by picture','info');return;
         }
         if(providerId==='cardex')provider.view.closePreview();
+        provider.view.useImage(picture);
+    },
+    async findCharacter(ctx,provider,character){
+        const {CoreAPI}=ctx;
+        let picture;
+        try{picture=await pictureFromUrl(new URL(`/thumbs/avatar/${encodeURIComponent(character.id)}`,location.href).href)}
+        catch{CoreAPI.showToast('Cardex: could not load this character’s picture','error');return}
+        if(!await ctx.commands.run('online.open',{provider:'cardex'})){
+            CoreAPI.showToast('Switch Cardex on in Settings › Online to search by picture','info');return;
+        }
         provider.view.useImage(picture);
     },
     dispose(){this.view?.deactivate()}

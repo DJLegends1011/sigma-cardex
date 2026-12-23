@@ -1,4 +1,4 @@
-# Cardex · 0.11.0
+# Cardex · 0.12.0
 
 Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
@@ -28,7 +28,7 @@ Sources, pinned tags, Advanced Options and the NSFW switch are saved per account
 
 Use the picture button in the search bar, or drop or paste a picture onto it. Cardex finds cards using the same picture, even resized or re-encoded. PNG, JPEG, GIF or WebP, up to 20 MB. Sources, Tags and Advanced Options don't apply to these results.
 
-**Find on Cardex** is a button on every Online site's cards and previews. It searches Cardex by that card's picture.
+**Find on Cardex** is a button on every Online site's cards and previews. It searches Cardex by that card's picture. **Find on Cardex by picture**, in the library's right-click menu (long-press on phones), does the same for a character you own.
 
 ## Import
 
@@ -51,6 +51,7 @@ Cardex's web addresses aren't a guaranteed public API and may change. Origin and
 
 ## Changes
 
+- **0.12.0**: Find on Cardex by picture, from the library.
 - **0.11.0**: Link this links in one click, with Undo.
 - **0.10.0**: creator pages, opened from creator names or by other extensions.
 - **0.9.2**: empty and failed searches use Sigma's own screens. A failed next page keeps the cards already loaded.
