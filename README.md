@@ -1,8 +1,22 @@
 # Cardex · 0.12.0
 
+<p align="center">
+  <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
+  &nbsp;&nbsp;
+  <img src="docs/images/desktop.png" alt="Cardex search results in Sigma's Online view on desktop" width="520">
+</p>
+
 Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
 Client-only: no core edits, no extra packages, no account. Needs extension API 2.13 (tested on Project Σ 1.8.0).
+
+## Screenshots
+| | Desktop | Mobile |
+|---|---|---|
+| **Browse** | <img src="docs/images/desktop.png" alt="Desktop search results" width="460"> | <img src="docs/images/mobile.png" alt="Mobile search results" width="200"> |
+| **Preview open** | <img src="docs/images/desktop-preview.png" alt="Desktop card preview with tags and creator's notes" width="460"> | <img src="docs/images/mobile-preview.png" alt="Mobile card preview with tags and creator's notes" width="200"> |
+
+<sub>Captured with SFW Only on. Card art and descriptions belong to their creators. A higher-quality clip of the GIF is in [`docs/images/mobile-browse.mp4`](docs/images/mobile-browse.mp4).</sub>
 
 ## Install
 
