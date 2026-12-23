@@ -1,9 +1,5 @@
 # Cardex · 0.12.0
 
-<p align="center">
-  <img src="docs/media/tour.gif" alt="Dragging a cover onto the Cardex search bar to find the matching card in Project Sigma">
-</p>
-
 Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
 Client-only: no core edits, no extra packages, no account. Needs extension API 2.13 (tested on Project Σ 1.8.0).
