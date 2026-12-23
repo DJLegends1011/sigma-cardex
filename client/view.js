@@ -145,13 +145,13 @@ export class CardexView extends BrowseView {
         try {
             const result=this.image?await this.imageHits(signal)
                 :await search({q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
-            if(signal.aborted) return;
+            if(signal.aborted||this.showsList) return;
 
             const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));
             const seen=new Set(this.hits.map(x=>x.id));
             const hits=result.hits.filter(x=>!seen.has(x.id)&&![...x.tags,...x.searchTags].some(t=>excluded.has(t.toLowerCase())));
             await this.probeHits(hits);
-            if(signal.aborted) return;
+            if(signal.aborted||this.showsList) return;
             this.page=page;
             this.more=result.more;
             const visible=hits.filter(x=>this.filters.accepts(x));
@@ -168,7 +168,7 @@ export class CardexView extends BrowseView {
                 el('More').hidden=!this.more;
             }
         } catch(error){
-            if(signal.aborted) return;
+            if(signal.aborted||this.showsList) return;
             if(!append) grid.replaceChildren();
             status.hidden=false;
             if(this.image)el('ImageText').textContent='Picture search failed';
@@ -186,7 +186,8 @@ export class CardexView extends BrowseView {
             return `<div class="${libraryCardClass(linked,tier)}" data-cdx="${esc(hit.id)}" role="button" tabindex="0" title="${esc(hit.subtitle)}"${this.linkKeyAttr(hit)}${this.matchAttr(hit)}>
                 <div class="browse-card-image"><img src="${IMG_PLACEHOLDER}" data-src="${esc(hit.avatar||placeholder)}" alt="" decoding="async" referrerpolicy="no-referrer">
                 ${hit.nsfw?'<span class="browse-nsfw-badge">NSFW</span>':''}
-                ${badges?`<div class="browse-feature-badges">${badges}</div>`:''}</div>
+                ${badges?`<div class="browse-feature-badges">${badges}</div>`:''}
+                ${this.resultActionsHtml(hit)}</div>
                 <div class="browse-card-body"><div class="browse-card-name">${esc(hit.name)}</div>
                 ${hit.author?`<div class="browse-card-creator">${esc(hit.author)}</div>`:''}${cardTagsHtml(hit.tags)}</div>
                 <div class="browse-card-footer">
@@ -194,6 +195,17 @@ export class CardexView extends BrowseView {
                 ${hit.archived?`<span class="browse-card-date" title="First archived"><i class="fa-solid fa-clock"></i> ${esc(dateText(hit.archived))}</span>`:''}</div></div>`;
         }).join(''));
         this.observeImages(grid);
+    }
+    /** Another extension's list (browse.list) as the grid's results: one page, no more, the search in flight dropped. */
+    showResults(rows) {
+        this.controller?.abort();
+        this.busy=false;
+        this.more=false;
+        this.clearImage();
+        el('Status').hidden=true;
+        this.hits=[...rows];
+        this.rerenderGrid();
+        this.updateLoadMoreVisibility('cdxMore',false,this.hasData());
     }
     rerenderGrid(){el('Grid').replaceChildren();this.paint(this.hits)}
     renderModals(){
