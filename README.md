@@ -65,6 +65,16 @@ Right-click a character in your library (long-press on phones). Cardex looks it 
 
 Cardex's web addresses aren't a guaranteed public API and may change. Origin and Via links are what Cardex reports, not proof of who made a card. Treat downloaded cards as untrusted, and import only what you have permission to use.
 
+## To-do
+
+- [ ] More sorts. Cardex can already do popular, oldest, most and least tokens, and name; only relevance and newest are wired up
+- [ ] Search by meaning ("a lighthouse keeper who hates visitors"), which Cardex supports
+- [ ] Filter by when a card was made, not only when Cardex found it
+- [ ] Look into live lists from the sites themselves, such as JanitorAI's Trending and DataCat's scores, with Cardex filling in cards that are gone. Cardex has no trending of its own, and JanitorAI's lists sit behind its login and Cloudflare
+- [ ] Card versions: see what changed between copies of the same card
+
+Cardex works beside Sigma's own site providers, not instead of them. If cardex.zip goes down, every other site keeps working.
+
 ## Changes
 
 - **0.13.0**: Other extensions can ask for the original first (`character.import` with `options: { original: true }`). For You uses it.
