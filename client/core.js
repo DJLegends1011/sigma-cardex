@@ -23,9 +23,22 @@ export function chubOnly(picked=new Map()){
     const include=[...picked].filter(([,v])=>v==='include');
     return include.length===1 && include[0][0]==='chub';
 }
-export function searchUrl({q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
+// Cardex names a creator <source>/<handle> (its /u/<source>/<handle> pages; search takes the same as author=).
+export function creatorKey(value){
+    let raw=String(value||'').trim().replace(/^https:\/\/cardex\.zip(?=\/u\/)/,'');
+    if(raw.startsWith('/u/')){
+        try{raw=decodeURIComponent(raw.slice(3).replace(/\/$/,''))}catch{return null}
+    }
+    return raw.length<=1000 && /^[\w-]+\/[^\/\\?#\s][^\/\\?#]*$/.test(raw)?raw:null;
+}
+export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
     const params = new URLSearchParams({kind:'character', page:String(page)});
-    for(const [key,value] of Object.entries(sourceParams(picked,chub))) params.set(key,value);
+    // A creator belongs to one source: the Sources choice would only empty their page.
+    if(author){
+        if(!creatorKey(author)) throw new Error('Unknown Cardex creator.');
+        params.set('author',author);
+    }
+    else for(const [key,value] of Object.entries(sourceParams(picked,chub))) params.set(key,value);
     if (q.trim()) params.set('q',q.trim());
     for (const [state,key] of [['include','tags'],['exclude','not_tags']]) {
         const selected=[...tags].filter(([,v])=>v===state).map(([slug])=>slug);
@@ -57,7 +70,7 @@ function labels(tags) {
 export function rows(list, nsfw) {
     if (!Array.isArray(list)) throw new Error('Cardex did not return a character list.');
     return list.filter(x=>x?.kind==='character' && x.slug && slug.test(x.slug) && (nsfw || x.nsfw===false))
-        .map(x=>({id:x.slug, name:String(x.name||'Unnamed'), author:authorName(x.creator?.name),
+        .map(x=>({id:x.slug, name:String(x.name||'Unnamed'), author:authorName(x.creator?.name), creatorKey:creatorKey(x.creator?.path),
             archived:x.first_seen_at, forks:Number(x.fork_count)||0, removed:!!x.all_origins_removed,
             tagOptions:(x.search_tags||x.top_tags||[]).filter(t=>typeof t?.slug==='string'&&typeof t.label==='string'),
             tags:labels(x.top_tags),searchTags:labels(x.search_tags||x.top_tags),
@@ -89,7 +102,7 @@ export function previewInfo(data) {
     const path=data.creator?.path;
     const text=data.top?.tagline;
     return {
-        origins:provenance(data.origins),
+        origins:provenance(data.origins), creatorKey:creatorKey(path),
         uploader:data.origins?.find?.(o=>o.source==='botbooru')?.author?.display_name||'',
         authorUrl:typeof path==='string' && /^\/u\/[\w-]+\/[^/\\?#]+$/.test(path)?origin+path:janitorProfile(data.creator?.name),
         tokenCount:Number(data.card?.token_budget)||0, bookSize:Number(data.lorebook?.total)||0,

@@ -20,3 +20,7 @@ test('empty and failed searches use Sigma\'s own screens; a failed next page kee
  assert.match(load,/if\(append\)\{\n\s*CoreAPI\.showToast[\s\S]*?return;\n\s*\}[\s\S]*renderBrowseError\(grid/);
  assert.equal(view.includes('cdxStatus'),false);
 });
+test('online.open with a creator lands in the app\'s creator scope',()=>{
+ assert.match(body('browseCreatorFromManager'),/creatorKey\(creator\?\.id\)[\s\S]*enterCreatorScope\(/);
+ assert.match(view,/get creatorScope\(\)\{/);assert.match(view,/search\(\{author:this\.creator\?\.key/);
+});

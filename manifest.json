@@ -1,6 +1,6 @@
 {
-  "id":"cardex", "name":"Cardex", "version":"0.9.2",
+  "id":"cardex", "name":"Cardex", "version":"0.10.0",
   "settings":{"nsfw":false,"starredTags":[],"advanced":{},"sources":{},"chub":{}}, "author":"DJLegends",
   "description":"Browse character cards across sources in Online. Preview public definitions and import a Cardex copy with its portrait. Searches and selected card requests go to cardex.zip.",
-  "requires":{"api":"2.12"}, "contributes":["browse.result.action","character.action"], "provider":true, "extNamespace":"cardex", "client":"client/index.js", "style":"client/style.css"
+  "requires":{"api":"2.13"}, "contributes":["browse.result.action","character.action"], "provider":true, "extNamespace":"cardex", "client":"client/index.js", "style":"client/style.css"
 }

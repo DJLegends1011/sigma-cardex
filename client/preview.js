@@ -18,8 +18,8 @@ export function dateText(raw){
     return raw&&Number.isFinite(date.getTime())?date.toLocaleDateString():'';
 }
 const placeholders={CreatorNotes:3,Description:3,Scenario:2,Examples:3,FirstMsg:4};
-export function loadingPreview(body,hit){
-    paintPreview(body,{name:hit.name,author:hit.author,tokenCount:hit.tokens,definition:{},tags:hit.searchTags||hit.tags||[]},hit,true);
+export function loadingPreview(body,hit,browse){
+    paintPreview(body,{name:hit.name,author:hit.author,tokenCount:hit.tokens,definition:{},tags:hit.searchTags||hit.tags||[]},hit,true,browse);
 }
 function showOrigins(container,origins){
     for(const {label,url,mirror} of origins||[]){
@@ -31,7 +31,7 @@ function showOrigins(container,origins){
         row.append(icon,text);container.append(row);
     }
 }
-export function paintPreview(body,item,hit,loading=false){
+export function paintPreview(body,item,hit,loading=false,browse=null){
     const d=item.definition, name=item.name;
     const author=item.author||hit.author;
     const tagLine=loading?'':item.tagline;
@@ -41,11 +41,17 @@ export function paintPreview(body,item,hit,loading=false){
     meta.replaceChildren();
     if(author){
         if(author!=='JanitorAI profile')meta.append('by ');
-        if(item.authorUrl){
-            const a=document.createElement('a');a.href=item.authorUrl;a.className='creator-link browse-meta-identity';
-            a.target='_blank';a.rel='noopener noreferrer';a.textContent=author;a.title='View creator profile';
-            const icon=document.createElement('i');icon.className='fa-solid fa-arrow-up-right-from-square';a.append(' ',icon);meta.append(a);
+        const key=item.creatorKey||hit.creatorKey;
+        if(key&&browse){
+            const a=document.createElement('a');a.href='#';a.className='creator-link browse-meta-identity';
+            a.textContent=author;a.title='Click to see all characters by this creator';
+            a.onclick=e=>{e.preventDefault();browse({id:key,name:author})};meta.append(a);
         }else meta.append(author);
+        if(item.authorUrl){
+            const a=document.createElement('a');a.href=item.authorUrl;a.className='creator-external-link';
+            a.target='_blank';a.rel='noopener noreferrer';a.title='Open the creator’s profile';
+            const icon=document.createElement('i');icon.className='fa-solid fa-external-link';a.append(icon);meta.append(' ',a);
+        }
     }
     if(item.uploader && item.uploader!==author)meta.append(`${author?' · ':''}uploaded by ${item.uploader}`);
     const stats=[];

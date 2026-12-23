@@ -1,15 +1,63 @@
-# Cardex · 0.9.2 — provider preview
+# Cardex · 0.10.0
 
-Tested with Project Σ 1.7.0 (6e737b4), Node 24.13.0. Client-only. No core edits or additional dependencies.
+Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
-Install the ZIP from Settings → Extensions → Install from a File (admin), enable Cardex, then choose Online → Cardex. Search by text or browse, filter by source, and open a result. Sources works like Tags: each of Cardex’s 18 sources cycles include / exclude / off. Cardex accepts one list, so while any source is included, excluded rows are greyed and ignored. Chub verified and Chub recommended apply only when Chub is the only included source, as on cardex.zip. Source choices are saved per account. The SFW default relies on Cardex labels. Relevance uses the site default; Date added requests newest first. Cardex’s server defaults may omit cards with no cover or under 300 tokens. Tags lists the Cardex tag directory with card counts, searchable by name; rows cycle include / exclude / clear. The star pins a tag to the top of the list for your account (local pin, not a Cardex account favorite). Advanced Options (min/max tokens, added after/before) are sent to Cardex and saved per account; the reset button clears tag filters only, matching Botbooru. The NSFW switch is saved per account through the extension settings, like other extension providers, and defaults to SFW. Features hides forks on Cardex and filters removed listings, owned characters and possible matches locally. On phones the Sources rows sit inside Features. Import follows the bounty's download priority: when Cardex knows a live original on a site you have switched on in Settings → Online (Chub, JanitorAI or JannyAI, Character Tavern, Botbooru, Pygmalion, Wyvern…), Import first checks that site and imports through it, so the card links there and gets its updates. If the original is gone, or the card was removed everywhere, it imports the Cardex archive. If the site can't be reached (a sign-in or an outage, not a removal), it asks before using the archive. Clicking the avatar in a preview opens the full-size cover, as on Botbooru and Chub (a tap on phones). Find a live copy (library right-click menu, on phones the long-press menu): Cardex looks the character up by its current site link, or by its picture when it has none, and lists the other live copies on sites Sigma can link (Chub, Botbooru, JannyAI, Character Tavern…) plus the Cardex archive. "Link this" checks that copy is still up, copies its address and opens Sigma's own Link window: press Unlink, paste, Link. The card's text is never changed. Find on Cardex: every Online site's result cards (on hover; always shown on phones) and desktop previews get an images button. It switches Online to Cardex and searches by that card's picture, to find other copies, the original or an archived one. Search by picture: the picture button in the search bar (or dropping or pasting an image onto it, including a cover dragged from the Cardex grid; on phones, Features → Search by picture) sends that one image to cardex.zip’s image search, which finds cards whose cover is the same picture, even resized, re-encoded, mirrored or bordered. PNG, JPEG, GIF or WebP up to 20 MB. Cardex states the image is compared in memory and not kept. A banner shows the picture and match count; NSFW and Features still filter the matches locally without sending the picture again, while Sources, Tags and Advanced Options do not apply. The ✕ returns to text search. Grid dates mean first archived; preview dates use estimated creation when available. The preview uses Sigma’s secure card, creator-note and alternate greeting renderers when fields exist. Selecting the creator link opens Cardex, not an in-app creator search.
+Client-only: no core edits, no extra packages, no account. Needs extension API 2.13 (tested on Project Σ 1.8.0).
 
-Import means the public Cardex JSON copy plus its cover, not a fresh fetch from the original creator’s platform. The native import dialog handles matches. All-origins-removed, hidden, unlisted and unavailable exports are not imported. No automatic archive fallback, alternate version lookup, creator or image search, asset bundle download, login or other-provider routing. Cardex’s website endpoints are not a guaranteed public integration contract. Use only cards you have permission to import. Treat third-party cards as untrusted.
+## Install
 
-Network: search terms, filters, page numbers, card identifiers and requested image/download paths go to https://cardex.zip directly or via Sigma’s standard proxy. The provider icon and grid images load from Cardex. Rich creator notes or card sections may reference third-party resources subject to Sigma’s rendering rules. No API key, analytics or separate database. Sigma checks names and provider links against the local library and writes characters, tags, embedded lore, portraits and the cardex provider link on import. The extension does not upload library cards or chats. As with other Sigma providers, imported text may contain external media references. Disabling removes the provider, not imports.
+1. Settings → Extensions → install from this repository's address, or from the ZIP with Install from a File.
+2. Switch Cardex on.
+3. Restart the Sigma server once if the first import asks for it (a new site's links register at startup).
+4. Open Online and pick Cardex.
 
-Developer checks: node --test test/core.test.mjs; node test/host.mjs PATH_TO_SIGMA (a checkout with dependencies installed). Add --serve for a temporary loopback test library. For a live smoke test, search clockwork with RisuAI selected, preview Clockwork Memory if still available, import in a disposable library, check the In Library badge and repeat → Skip. Check Settings → Extensions → Reload and switch the provider off and back on.
+Later updates only need Reload on the extension's row.
 
-Client-only updates: when cardex is already registered, replace the extension files in its installed directory and use the extension row’s Reload. No server code or restart required for this update. On a first install, if Sigma 1.7.0 does not yet list cardex in /api/extensions namespaces, restart the Sigma server once and refresh before importing. The import guard reads only the local inventory and never sends it to Cardex.
+## Browse
 
-The grid shows tokens and first archived date. Preview uses Sigma skeletons until details arrive. Origin and Via are display-only links, not import routing. Supplied HTTPS character links are restricted to recognized hosts. Origins without trusted links remain plain text. A card listed by several sources can show multiple origin entries; this is not proof of original authorship. No additional requests to Botbooru, Chub or Janitor are made to resolve provenance. The preview's Open button goes to Cardex; Import still imports the Cardex copy.
+- **Search** by words, sorted by relevance or date added. Cardex itself leaves out cards with no picture or under 300 tokens.
+- **Sources**: each of the 18 sites cycles include, exclude, off. Cardex takes one list, so excluded sites are ignored while any site is included. Chub verified and Chub recommended work when Chub is the only included site.
+- **Tags**: Cardex's own tag list with card counts. The star pins a tag to the top. Advanced Options hold token and date limits.
+- **Features**: hide forks, removed listings, characters you own and possible matches. Lists from your other extensions, such as Local Backups, appear here too.
+- **SFW / NSFW** follows Cardex's labels and starts on SFW.
+- **Creators**: click a creator's name on a card or in a preview to see their cards. Sources don't apply there.
+
+Sources, pinned tags, Advanced Options and the NSFW switch are saved per account. On phones, Sources and Search by picture are inside Features.
+
+## Search by picture
+
+Use the picture button in the search bar, or drop or paste a picture onto it. Cardex finds cards using the same picture, even resized or re-encoded. PNG, JPEG, GIF or WebP, up to 20 MB. Sources, Tags and Advanced Options don't apply to these results.
+
+**Find on Cardex** is a button on every Online site's cards and previews. It searches Cardex by that card's picture.
+
+## Import
+
+1. Cardex lists where a card is still live. Import tries those sites first, through the matching site you have switched on in Sigma, and the card is linked there.
+2. If the original is gone, it imports the Cardex archive.
+3. If the original can't be reached (a sign-in or an outage), it asks before using the archive.
+
+## Find a live copy
+
+Right-click a character in your library (long-press on phones). Cardex looks it up by its site link, or by its picture, and lists the other live copies and the archive. Link this copies the address and opens Sigma's own Link window, where you press Unlink, paste and press Link. The card's text never changes.
+
+## What it sends
+
+- Searches, filters, card ids and the pictures you search with go to cardex.zip, directly or through Sigma's proxy. Cardex says it compares pictures in memory and doesn't keep them.
+- Import and Link this also ask the original site, through Sigma's own support for it.
+- Find a live copy sends the character's site link, or its picture if that finds nothing. Your chats are never sent.
+- A card's notes can load pictures from other sites, as with every Online site.
+
+Cardex's web addresses aren't a guaranteed public API and may change. Origin and Via links are what Cardex reports, not proof of who made a card. Treat downloaded cards as untrusted, and import only what you have permission to use.
+
+## Changes
+
+- **0.10.0**: creator pages, opened from creator names or by other extensions.
+- **0.9.2**: empty and failed searches use Sigma's own screens. A failed next page keeps the cards already loaded.
+- **0.9.1**: other extensions' card buttons and Features lists work here.
+- **0.9.0**: Find a live copy.
+- **0.8.0**: Find on Cardex.
+- **0.7.0**: import through the original site first.
+
+## Development
+
+`node --test test/*.test.mjs` runs the unit tests. `node test/host.mjs <Sigma folder>` switches the extension on and off in a temporary Sigma; add `--serve` to keep it open.

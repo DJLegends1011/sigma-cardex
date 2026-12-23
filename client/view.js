@@ -3,7 +3,7 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber,renderBrowseError} from '/modules/providers/provider-utils.js';
-import {contentSetting,imageRows,checkImage,droppedPictureUrl,IMAGE_TYPES} from './core.js';
+import {contentSetting,creatorKey,imageRows,checkImage,droppedPictureUrl,IMAGE_TYPES} from './core.js';
 import {search, detail, imageSearch, pictureFromUrl} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
@@ -17,6 +17,35 @@ export class CardexView extends BrowseView {
     get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:'cdxSort',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
     getSearchInputId(){return 'cdxQuery'}
     _getImageGridIds(){return [this.gridElementId]}
+    creator=null;
+    query='';
+    resetSessionState(){this.creator=null;this.query='';this.hits=[];this.more=false;this.clearImage()}
+    // One creator's cards on Cardex: the app stashes the search, shows the banner and loads (enterCreatorScope).
+    get creatorScope(){
+        return {
+            bannerId:'cdxCreatorBanner',
+            isActive:()=>!!this.creator,
+            load:opts=>this.loadInitial(opts),
+            clear:()=>{this.controller?.abort();this.busy=false;this.creator=null},
+            stash:()=>this.query,
+            restore:query=>{this.query=query;const input=el('Query');if(input)input.value=query},
+        };
+    }
+    /** Online's creator door: online.open with a creator, and our own creator links. The id is Cardex's <source>/<handle>. */
+    browseCreatorFromManager(creator){
+        const key=creatorKey(creator?.id);
+        if(!key){
+            if(creator?.id||creator?.name)CoreAPI.showToast('Cardex: this creator has no Cardex page to open','info');
+            return;
+        }
+        this.closePreview();
+        this.clearImage();
+        this.enterCreatorScope(()=>{
+            this.creator={key,name:creator.name||key.split('/')[1]};
+            this.query='';el('Query').value='';
+            el('CreatorName').textContent=this.creator.name;
+        });
+    }
     hitLinkKey(hit){return hit.id}
     hitMatchName(hit){return {name:hit.name,creator:hit.author,text:hit.subtitle||''}}
     renderFilterBar(){
@@ -38,6 +67,11 @@ export class CardexView extends BrowseView {
                     <button class="browse-search-submit" aria-label="Search" id="cdxSubmit"><i class="fa-solid fa-arrow-right"></i></button>
                 </div>
             </div>
+            <div id="cdxCreatorBanner" class="browse-author-banner hidden">
+                <div class="browse-author-banner-content"><i class="fa-solid fa-user"></i>
+                    <span>Showing characters by <strong id="cdxCreatorName"></strong> <span class="browse-author-banner-hint">Sources don’t apply</span></span></div>
+                <div class="browse-author-banner-actions"><button id="cdxCreatorClear" class="glass-btn icon-only" title="Clear creator filter" aria-label="Clear creator filter"><i class="fa-solid fa-times"></i></button></div>
+            </div>
             <div id="cdxImageBanner" class="browse-author-banner hidden">
                 <div class="browse-author-banner-content"><img id="cdxImageThumb" class="cdx-image-thumb" alt="">
                     <span><span id="cdxImageText">Cards with this picture</span> <span class="browse-author-banner-hint">Sources, Tags and Advanced Options don’t apply</span></span></div>
@@ -56,7 +90,13 @@ export class CardexView extends BrowseView {
         this.nsfw=contentSetting(this.settings);
         this.query='';
         updateNsfwToggleButton('cdxNsfw',this.nsfw);
-        el('Submit').onclick=()=>{this.query=el('Query').value.trim();this.clearImage();this.reload()};
+        el('Submit').onclick=()=>{
+            const typed=el('Query').value.trim();
+            // a typed search leaves the creator; leaving puts the old search back, so the typed one goes in after
+            if(this.creator)this.clearCreatorScope({reload:false});
+            this.query=el('Query').value=typed;this.clearImage();this.reload();
+        };
+        el('CreatorClear').onclick=()=>this.clearCreatorScope();
         this.wireImage();
         el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
         el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
@@ -70,6 +110,7 @@ export class CardexView extends BrowseView {
         el('Grid').onclick=e=>{
             const id=e.target.closest('[data-cdx]')?.dataset.cdx;
             const hit=this.hits.find(x=>x.id===id);
+            if(hit?.creatorKey&&e.target.closest('.browse-card-creator-link')){this.browseCreatorFromManager({id:hit.creatorKey,name:hit.author});return}
             if(hit) this.preview(hit);
         };
         el('Grid').onkeydown=e=>{if(e.target.dataset.cdx && ['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}};
@@ -106,8 +147,8 @@ export class CardexView extends BrowseView {
     }
     useImage(picture){
         try{checkImage(picture)}catch(error){CoreAPI.showToast(error.message,'error');return}
+        if(this.creator)this.clearCreatorScope({reload:false});
         this.clearImage();
-        
         this.image={file:picture,url:URL.createObjectURL(picture),data:null};
         el('ImageThumb').src=this.image.url;
         el('ImageText').textContent='Searching Cardex for this picture…';
@@ -142,7 +183,7 @@ export class CardexView extends BrowseView {
         if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
         try {
             const result=this.image?await this.imageHits(signal)
-                :await search({q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
+                :await search({author:this.creator?.key,q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
             if(signal.aborted||this.showsList) return;
 
             const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));
@@ -178,6 +219,7 @@ export class CardexView extends BrowseView {
         const [icon,title,text]=this.image
             ?matches?['fa-eye-slash','Every match is hidden','Turn on NSFW or loosen Features to see them.']
                 :['fa-image','No Cardex cards use this picture','Cropped or edited pictures may not match.']
+            :this.creator?['fa-user','No cards to show by this creator','Turn on NSFW, or loosen Tags or Features. Cardex leaves out cards with no picture or under 300 tokens.']
             :this.more?['fa-filter','Nothing on this page passes your filters','Load more, or loosen Features or your Exclude Tags.']
                 :['fa-ghost','No matching characters','Try other words, or loosen Sources, Tags or Features.'];
         el('Grid').innerHTML=`<div class="browse-empty-state"><i class="fa-solid ${icon} browse-empty-icon"></i>
@@ -195,7 +237,7 @@ export class CardexView extends BrowseView {
                 ${badges?`<div class="browse-feature-badges">${badges}</div>`:''}
                 ${this.resultActionsHtml(hit)}</div>
                 <div class="browse-card-body"><div class="browse-card-name">${esc(hit.name)}</div>
-                ${hit.author?`<div class="browse-card-creator">${esc(hit.author)}</div>`:''}${cardTagsHtml(hit.tags)}</div>
+                ${!hit.author?'':hit.creatorKey?`<span class="browse-card-creator-link" title="Click to see all characters by ${esc(hit.author)}">${esc(hit.author)}</span>`:`<div class="browse-card-creator">${esc(hit.author)}</div>`}${cardTagsHtml(hit.tags)}</div>
                 <div class="browse-card-footer">
                 <span class="browse-card-stat" title="Tokens"><i class="fa-solid fa-coins"></i> ${formatNumber(hit.tokens)}</span>
                 ${hit.archived?`<span class="browse-card-date" title="First archived"><i class="fa-solid fa-clock"></i> ${esc(dateText(hit.archived))}</span>`:''}</div></div>`;
@@ -244,13 +286,14 @@ export class CardexView extends BrowseView {
         modal.onclick=e=>{if(e.target===modal)this.closePreview()};
         document.addEventListener('keydown',e=>{if(e.key==='Escape')this.closePreview()},{signal});
         button.disabled=true;button.onclick=null;button.innerHTML='<i class="fa-solid fa-download"></i> Import';
-        if(!hit.definition)loadingPreview(body,hit);
+        const browse=creator=>this.browseCreatorFromManager(creator);
+        if(!hit.definition)loadingPreview(body,hit,browse);
         modal.classList.remove('hidden');
         try {
             const item=hit.definition?hit:await detail(hit.id,signal);
             if(signal.aborted)return;
             if(item.picture)avatar.dataset.full=item.picture;
-            paintPreview(body,item,hit);
+            paintPreview(body,item,hit,false,browse);
             if(!item.json && !item.live?.length) return;
             const stamp=()=>this.stampImportButton(button,{inLibrary:this.isHitInLibrary(hit),possibleMatch:!!this.possibleMatchTierFor(hit)?.show});
             button.disabled=false;stamp();this.trackPreview(stamp,hit);

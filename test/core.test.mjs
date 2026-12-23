@@ -153,3 +153,15 @@ test('relink lookup: a card link to the Cardex origin path',()=>{
  assert.equal(core.cardexLookup('https://evil.test/characters/a/b'),null);
  assert.deepEqual(core.liveOrigins({origins:[{source:'wyvern',source_url:'https://app.wyvern.chat/characters/x',removal:null}]}).map(x=>x.url),['https://app.wyvern.chat/characters/x']);
 });
+
+test('a creator is Cardex\'s source/handle; their page ignores Sources and keeps the other filters',()=>{
+ assert.equal(core.creatorKey('/u/chub/Leech_Of_Society'),'chub/Leech_Of_Society');
+ assert.equal(core.creatorKey('https://cardex.zip/u/chub/A%20B/'),'chub/A B');
+ assert.equal(core.creatorKey('chub/Leech_Of_Society'),'chub/Leech_Of_Society');
+ for(const bad of ['Leech_Of_Society','',null,'//evil.test','/u/chub/%E0%A4%A','https://evil.test/u/chub/a','/u/chub/a/b','/c/x'])assert.equal(core.creatorKey(bad),null,String(bad));
+ const p=new URL(core.searchUrl({author:'chub/A&B',sources:new Map([['botbooru','include']]),tags:new Map([['oc','include']]),page:2})).searchParams;
+ assert.equal(p.get('author'),'chub/A&B');assert.equal(p.has('source'),false);assert.equal(p.get('tags'),'oc');assert.equal(p.get('nsfw'),'exclude');assert.equal(p.get('page'),'2');
+ assert.throws(()=>core.searchUrl({author:'nobody'}));
+ const [row]=core.rows([{slug:'card-12345678',kind:'character',nsfw:false,creator:{name:'X',path:'/u/chub/X'}}],false);
+ assert.equal(row.creatorKey,'chub/X');
+});
