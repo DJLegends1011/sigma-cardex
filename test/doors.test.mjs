@@ -14,3 +14,9 @@ test('another extension\'s list takes the grid: search dropped, one page, drawn 
  assert.match(show,/this\.hits=\[\.\.\.rows\]/);assert.match(show,/rerenderGrid\(\)/);
  assert.equal(body('loadInitial').match(/signal\.aborted\|\|this\.showsList/g)?.length,3);
 });
+test('empty and failed searches use Sigma\'s own screens; a failed next page keeps the cards',()=>{
+ assert.match(body('paintEmpty'),/browse-empty-state[\s\S]*browse-empty-title[\s\S]*browse-empty-text/);
+ const load=body('loadInitial');
+ assert.match(load,/if\(append\)\{\n\s*CoreAPI\.showToast[\s\S]*?return;\n\s*\}[\s\S]*renderBrowseError\(grid/);
+ assert.equal(view.includes('cdxStatus'),false);
+});

@@ -2,7 +2,7 @@ import {Filters} from './filters.js';
 import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
-import {IMG_PLACEHOLDER,formatNumber} from '/modules/providers/provider-utils.js';
+import {IMG_PLACEHOLDER,formatNumber,renderBrowseError} from '/modules/providers/provider-utils.js';
 import {contentSetting,imageRows,checkImage,droppedPictureUrl,IMAGE_TYPES} from './core.js';
 import {search, detail, imageSearch, pictureFromUrl} from './cardex-api.js';
 
@@ -44,7 +44,6 @@ export class CardexView extends BrowseView {
                 <div class="browse-author-banner-actions"><button id="cdxImageChange" class="glass-btn" title="Pick another picture"><i class="fa-solid fa-image"></i> <span>Change</span></button>
                     <button id="cdxImageClear" class="glass-btn icon-only" title="Back to text search" aria-label="Back to text search"><i class="fa-solid fa-times"></i></button></div>
             </div>
-            <div id="cdxStatus" role="status" hidden></div>
             <div id="cdxGrid" class="browse-grid"></div>
             <div id="cdxMore" class="browse-load-more" hidden><button class="glass-btn" id="cdxNext">Load more</button></div>
         </div>`;
@@ -137,9 +136,8 @@ export class CardexView extends BrowseView {
         this.controller?.abort();
         const {signal}=this.controller=new AbortController();
         const page=append?this.page+1:1;
-        const grid=el('Grid'),status=el('Status');
+        const grid=el('Grid');
         this.busy=true;
-        status.hidden=true;
         el('More').hidden=true;
         if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
         try {
@@ -157,25 +155,33 @@ export class CardexView extends BrowseView {
             const visible=hits.filter(x=>this.filters.accepts(x));
             this.hits.push(...visible);
             if(this.image)this.imageSummary(visible.length);
-            if(!append) grid.replaceChildren();
+            if(!append||grid.querySelector('.browse-empty-state')) grid.replaceChildren();
             this.paint(visible);
             this.busy=false;
             this.updateLoadMoreVisibility('cdxMore',this.more,this.hasData());
-            if(!this.hasData()){
-                status.hidden=false;
-                status.textContent=this.image?(this.image.data?.results?.length?'All matches are hidden by SFW or Features. Turn on NSFW or loosen Features to see them.':'No Cardex cards use this picture. Cropped or edited pictures may not match.')
-                    :'No matching characters. Try another source or search.';
-                el('More').hidden=!this.more;
-            }
+            if(!this.hasData()){this.paintEmpty();el('More').hidden=!this.more}
         } catch(error){
             if(signal.aborted||this.showsList) return;
-            if(!append) grid.replaceChildren();
-            status.hidden=false;
+            // A failed next page keeps the cards in hand; page only moves on success, so the retry asks for the same one.
+            if(append){
+                CoreAPI.showToast(`Cardex: ${error.message}`,'error');
+                el('More').hidden=this.isInfiniteScrollEnabled();
+                return;
+            }
             if(this.image)el('ImageText').textContent='Picture search failed';
-            status.textContent=`Cardex: ${error.message} `;
-            const retry=document.createElement('button');
-            retry.className='glass-btn';retry.textContent='Retry';retry.onclick=()=>this.reload({append});status.append(retry);
+            renderBrowseError(grid,{provider:'cardex',error,message:`Cardex search failed: ${error.message}`,
+                flags:{nsfw:this.nsfw,picture:!!this.image},retry:()=>this.reload()});
         } finally {if(!signal.aborted) this.busy=false}
+    }
+    paintEmpty(){
+        const matches=this.image?.data?.results?.length;
+        const [icon,title,text]=this.image
+            ?matches?['fa-eye-slash','Every match is hidden','Turn on NSFW or loosen Features to see them.']
+                :['fa-image','No Cardex cards use this picture','Cropped or edited pictures may not match.']
+            :this.more?['fa-filter','Nothing on this page passes your filters','Load more, or loosen Features or your Exclude Tags.']
+                :['fa-ghost','No matching characters','Try other words, or loosen Sources, Tags or Features.'];
+        el('Grid').innerHTML=`<div class="browse-empty-state"><i class="fa-solid ${icon} browse-empty-icon"></i>
+            <p class="browse-empty-title">${title}</p><p class="browse-empty-text">${text}</p></div>`;
     }
     paint(hits){
         const grid=el('Grid');
@@ -202,7 +208,6 @@ export class CardexView extends BrowseView {
         this.busy=false;
         this.more=false;
         this.clearImage();
-        el('Status').hidden=true;
         this.hits=[...rows];
         this.rerenderGrid();
         this.updateLoadMoreVisibility('cdxMore',false,this.hasData());
