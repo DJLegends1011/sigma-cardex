@@ -15,6 +15,8 @@ Client-only: no core edits, no extra packages, no account. Needs extension API 2
 |---|---|---|
 | **Browse** | <img src="docs/images/desktop.png" alt="Desktop search results" width="460"> | <img src="docs/images/mobile.png" alt="Mobile search results" width="200"> |
 | **Preview open** | <img src="docs/images/desktop-preview.png" alt="Desktop card preview with tags and creator's notes" width="460"> | <img src="docs/images/mobile-preview.png" alt="Mobile card preview with tags and creator's notes" width="200"> |
+| **Search by picture** | <img src="docs/images/desktop-picture-search.png" alt="Desktop picture search showing three cards that use the same picture" width="460"> | <img src="docs/images/mobile-picture-search.png" alt="Mobile picture search showing three cards that use the same picture" width="200"> |
+| **Find a live copy** | <img src="docs/images/desktop-live-copies.png" alt="Desktop dialog listing the sites where a library character is still up" width="460"> | <img src="docs/images/mobile-live-copies.png" alt="Mobile dialog listing the sites where a library character is still up" width="200"> |
 
 <sub>Captured with SFW Only on. Card art and descriptions belong to their creators. A higher-quality clip of the GIF is in [`docs/images/mobile-browse.mp4`](docs/images/mobile-browse.mp4).</sub>
 
