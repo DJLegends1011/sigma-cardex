@@ -2,6 +2,10 @@
 
 Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
+![Cardex walkthrough: choose sources on desktop and phone, search by cover art and relink a character](docs/media/tour.gif)
+
+[Sources](docs/media/sources.png) · [Picture matches](docs/media/picture.png) · [Before and after linking](docs/media/relink.png) — full-size stills from Project Σ. Card art belongs to its creators.
+
 Client-only: no core edits, no extra packages, no account. Needs extension API 2.13 (tested on Project Σ 1.8.0).
 
 ## Install
@@ -36,9 +40,13 @@ Use the picture button in the search bar, or drop or paste a picture onto it. Ca
 2. If the original is gone, it imports the Cardex archive.
 3. If the original can't be reached (a sign-in or an outage), it asks before using the archive.
 
+![When the original site cannot be reached, cancel or import the Cardex archive](docs/media/archive.png)
+
 ## Find a live copy
 
 Right-click a character in your library (long-press on phones). Cardex looks it up by its site link, or by its picture, and lists the other live copies and the archive. Link this checks that copy is still up and links the character to it in one click, in place of the old link. If the site can't be reached, nothing changes. Undo puts the old link back. The card's text never changes.
+
+![The live copies dialog before and after linking, with Undo available](docs/media/relink.png)
 
 ## What it sends
 
