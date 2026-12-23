@@ -1,4 +1,4 @@
-# Cardex · 0.12.0
+# Cardex · 0.13.0
 
 <p align="center">
   <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
@@ -67,6 +67,7 @@ Cardex's web addresses aren't a guaranteed public API and may change. Origin and
 
 ## Changes
 
+- **0.13.0**: Other extensions can ask for the original first (`character.import` with `options: { original: true }`). For You uses it.
 - **0.12.0**: Find on Cardex by picture, from the library.
 - **0.11.0**: Link this links in one click, with Undo.
 - **0.10.0**: creator pages, opened from creator names or by other extensions.

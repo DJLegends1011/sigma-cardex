@@ -3,7 +3,7 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber,renderBrowseError} from '/modules/providers/provider-utils.js';
-import {contentSetting,creatorKey,imageRows,checkImage,droppedPictureUrl,IMAGE_TYPES} from './core.js';
+import {contentSetting,creatorKey,imageRows,checkImage,droppedPictureUrl,findOriginal,IMAGE_TYPES} from './core.js';
 import {search, detail, imageSearch, pictureFromUrl} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
@@ -327,38 +327,38 @@ export class CardexView extends BrowseView {
     // A sign-in failure or an outage is not "gone": the reader decides then.
     async importRouted({button,hit,item,signal}){
         if(button.disabled)return;
-        const before=button.innerHTML,gone=[],unsure=[];
+        const before=button.innerHTML;
+        let found;
         try{
-            for(const origin of item.live||[]){
-                const target=this.originalFor(origin);
-                if(!target)continue;
-                const name=target.provider.name;
+            found=await findOriginal(item.live,origin=>this.originalFor(origin),{signal,onCheck:name=>{
                 button.disabled=true;
                 button.innerHTML=`<i class="fa-solid fa-spinner fa-spin"></i> Checking ${esc(name)}...`;
-                let card;
-                try{card=await target.provider.fetchRemoteCard({id:target.id,fullPath:target.id})}
-                catch(error){if(signal.aborted)return;unsure.push(`${name}: ${error?.message||error}`);continue}
-                if(signal.aborted)return;
-                if(!card){gone.push(name);continue}
-                button.disabled=false;button.innerHTML=before;
-                const info={name:item.name,creator:item.author,fullPath:target.id};
-                return await this.importFromPreview({button,hit,provider:target.provider.id,id:target.id,data:null,label:name,
-                    probe:{...info,providerId:target.provider.id,externalId:target.id},
-                    dialog:{...info,avatarUrl:item.avatar||placeholder,site:name},
-                    closePreview:()=>{if(!signal.aborted)this.closePreview()}});
-            }
+            }});
         } finally {if(!signal.aborted&&button.innerHTML.includes('Checking')){button.disabled=false;button.innerHTML=before}}
-        if(!item.json){
-            CoreAPI.showToast(unsure.length?`Could not reach the original (${unsure.join('; ')}), and Cardex has no copy to download.`:'The original is gone and Cardex has no copy to download.','error',8000);
-            return null;
+        if(!found)return null;
+        if(found.target){
+            const {provider,id}=found.target,info={name:item.name,creator:item.author,fullPath:id};
+            return this.importFromPreview({button,hit,provider:provider.id,id,data:null,label:provider.name,
+                probe:{...info,providerId:provider.id,externalId:id},
+                dialog:{...info,avatarUrl:item.avatar||placeholder,site:provider.name},
+                closePreview:()=>{if(!signal.aborted)this.closePreview()}});
         }
+        const no=await this.refuseArchive(item,found);
+        if(no?.error)CoreAPI.showToast(no.error,'error',8000);
+        if(no||signal.aborted)return null;
+        return this.importCardex({button,hit,item,signal});
+    }
+    /** No live original: null when the archive may come in, {error} when there is none, {cancelled} when the reader says no. */
+    async refuseArchive(item,{gone,unsure}){
+        if(!item.json)return {error:unsure.length?`Could not reach the original (${unsure.join('; ')}), and Cardex has no copy to download.`:'The original is gone and Cardex has no copy to download.'};
         if(unsure.length){
             const go=await CoreAPI.showConfirm({title:'Original site not reachable',
                 message:`Couldn't check the original: ${unsure.join('; ')}. That can be a sign-in or an outage, not a removal. Import the Cardex archive instead?`,
                 icon:'fa-solid fa-triangle-exclamation',confirmLabel:'Import Cardex archive'});
-            if(go!==true||signal.aborted)return null;
-        } else if(gone.length) CoreAPI.showToast(`Gone from ${gone.join(' and ')}: importing the Cardex archive`,'info');
-        return this.importCardex({button,hit,item,signal});
+            return go===true?null:{cancelled:true};
+        }
+        if(gone.length)CoreAPI.showToast(`Gone from ${gone.join(' and ')}: importing the Cardex archive`,'info');
+        return null;
     }
     closePreview(){
         if(this.previewRequest){

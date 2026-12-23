@@ -235,6 +235,24 @@ export function cardexLookup(raw){
     for(const [hosts,re,make] of rules)if(hosts.includes(host)&&(m=p.match(re)))return {origin:make(m)};
     return null;
 }
+// Roon's priority: the first live original one of the reader's own sites still serves. {target} when there is one,
+// with the sites that say it's gone and the ones that couldn't be asked; null when the reader left meanwhile.
+export async function findOriginal(live,originalFor,{signal,onCheck}={}){
+    const gone=[],unsure=[];
+    for(const origin of live||[]){
+        const target=originalFor(origin);
+        if(!target)continue;
+        const name=target.provider.name;
+        onCheck?.(name);
+        let card;
+        try{card=await target.provider.fetchRemoteCard({id:target.id,fullPath:target.id})}
+        catch(error){if(signal?.aborted)return null;unsure.push(`${name}: ${error?.message||error}`);continue}
+        if(signal?.aborted)return null;
+        if(card)return {target,gone,unsure};
+        gone.push(name);
+    }
+    return {target:null,gone,unsure};
+}
 // The site's own record of a copy: {metadata}, or {gone} when it says so, or {error} when it can't be asked.
 export async function askSite({provider,id},knowsGone=true){
     let error;

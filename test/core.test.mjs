@@ -181,3 +181,14 @@ test('link this: only a real answer links, a failure is never gone, and undo res
  assert.deepEqual(core.undoFields(ext,'botbooru','chub'),{'extensions.botbooru':{id:5,slug:'x'},'extensions.cl':{tagline:'t'}});
  assert.deepEqual(core.undoFields({},null,'chub'),{'extensions.chub':null,'extensions.cl':null});
 });
+test('import looks for a live original first, in order, and says who is gone or silent',async()=>{
+ const site=(name,answer)=>({provider:{name,fetchRemoteCard:async()=>{if(answer instanceof Error)throw answer;return answer}},id:name});
+ const sites={a:site('A',null),b:site('B',new Error('sign in')),c:site('C',{}),d:site('D',{})};
+ const live=['a','x','b','c','d'],asked=[];
+ const found=await core.findOriginal(live,o=>sites[o]||null,{onCheck:n=>asked.push(n)});
+ assert.equal(found.target,sites.c);assert.deepEqual(found.gone,['A']);assert.deepEqual(found.unsure,['B: sign in']);
+ assert.deepEqual(asked,['A','B','C'],'stops at the first one up');
+ assert.equal((await core.findOriginal(['a'],o=>sites[o])).target,null);
+ assert.equal((await core.findOriginal(undefined,()=>null)).target,null);
+ assert.equal(await core.findOriginal(['c'],o=>sites[o],{signal:{aborted:true}}),null);
+});

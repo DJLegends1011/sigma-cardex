@@ -1,6 +1,6 @@
 import {ProviderBase} from '/modules/providers/provider-interface.js';
 import {importFromPng} from '/modules/providers/provider-utils.js';
-import {origin,parse,requireNamespace,resultPicture} from './core.js';
+import {origin,parse,requireNamespace,resultPicture,findOriginal} from './core.js';
 import {detail,isDetail,readCard,portrait,pictureFromUrl} from './cardex-api.js';
 import {CardexView} from './view.js';
 import {wireRelink} from './relink.js';
@@ -14,8 +14,21 @@ class Cardex extends ProviderBase {
     fetchMetadata(id){return detail(id)}
     async buildPreviewObject(char,link){return this.fetchMetadata(link.id)}
     openPreview(hit){this.view.preview(hit)}
+    /** Another extension's import (character.import with options {original:true}) goes where the preview's Import goes. */
+    async importOriginal(id,hit,{original,...options}) {
+        const item=isDetail(hit) && hit.id===id ? hit : await detail(id);
+        const found=await findOriginal(item.live,o=>this.view.originalFor(o),{onCheck:name=>options.onProgress?.(`Checking ${name}`)});
+        if(found.target){
+            const {provider,id:there}=found.target;
+            return {...await provider.importCharacter(there,null,options),importedFrom:provider.name};
+        }
+        const no=await this.view.refuseArchive(item,found);
+        if(no)return {success:false,cancelled:!!no.cancelled,error:no.error||'Import cancelled'};
+        return {...await this.importCharacter(id,item,options),importedFrom:'the Cardex archive'};
+    }
     async importCharacter(id,hit,options={}) {
         try {
+            if(options.original)return await this.importOriginal(id,hit,options);
             const response=await this._coreAPI.apiRequest('/extensions');
             if(!response?.ok) throw new Error('Could not verify Cardex registration. No card was saved.');
             requireNamespace(await response.json());
