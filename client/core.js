@@ -235,3 +235,28 @@ export function cardexLookup(raw){
     for(const [hosts,re,make] of rules)if(hosts.includes(host)&&(m=p.match(re)))return {origin:make(m)};
     return null;
 }
+// The site's own record of a copy: {metadata}, or {gone} when it says so, or {error} when it can't be asked.
+export async function askSite({provider,id},knowsGone=true){
+    let error;
+    const metadata=await Promise.resolve().then(()=>provider.fetchMetadata(id)).catch(e=>{error=e;return null});
+    if(metadata)return {metadata};
+    // Several sites answer null for a failure too, so only fetchRemoteCard's null counts as gone, and only from a site that has its own.
+    if(!knowsGone)return {error:error||new Error('no answer')};
+    try{return await provider.fetchRemoteCard({id,fullPath:id})===null?{gone:true}:{error:error||new Error('no answer')}}
+    catch(e){return {error:e}}
+}
+
+// The fields Sigma's own Link window writes: the new site's link, which replaces the old one, and the old fallback names cleared.
+export function linkFields(provider,id,metadata){
+    const draft={data:{extensions:{}}};
+    provider.setLinkInfo(draft,{id:metadata.id??id,fullPath:id,pageName:provider.getListingName?.(metadata)||null});
+    if(!provider.getLinkInfo(draft))throw new Error(`${provider.name} did not accept this copy`);
+    return {[`extensions.${provider.extNamespace}`]:draft.data.extensions[provider.extNamespace],'extensions.cl':null};
+}
+
+// What puts the link back as it was: the old link whole, or the new one removed when there was none.
+export function undoFields(ext,oldNs,newNs){
+    const old=oldNs&&ext?.[oldNs];
+    return {...(old?{[`extensions.${oldNs}`]:structuredClone(old)}:{[`extensions.${newNs}`]:null}),
+        'extensions.cl':ext?.cl?structuredClone(ext.cl):null};
+}

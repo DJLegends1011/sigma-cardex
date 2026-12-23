@@ -34,6 +34,7 @@ html.cl-mobile #cdxCreatorBanner .browse-author-banner-actions {flex:none;width:
 .cdx-relink-dialog .cdx-relink-site {font-weight:600}
 .cdx-relink-dialog .cdx-relink-url {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-secondary);font-size:.9em}
 .cdx-relink-dialog .cdx-relink-status {margin:0 0 var(--space-md)}
+.cdx-relink-dialog .cdx-relink-now {display:flex;align-items:center;justify-content:space-between;gap:var(--space-md)}
 .cdx-relink-dialog .cdx-relink-hint {margin:var(--space-md) 0 0;color:var(--text-secondary);font-size:.9em}
 html.cl-mobile .cdx-relink-dialog .cdx-relink-row {grid-template-columns:1fr auto}
 html.cl-mobile .cdx-relink-dialog .cdx-relink-url {grid-column:1 / -1;grid-row:2}

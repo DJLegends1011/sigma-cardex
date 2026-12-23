@@ -165,3 +165,19 @@ test('a creator is Cardex\'s source/handle; their page ignores Sources and keeps
  const [row]=core.rows([{slug:'card-12345678',kind:'character',nsfw:false,creator:{name:'X',path:'/u/chub/X'}}],false);
  assert.equal(row.creatorKey,'chub/X');
 });
+
+test('link this: only a real answer links, a failure is never gone, and undo restores the old link whole',async()=>{
+ const site=o=>({provider:{fetchMetadata:async()=>null,fetchRemoteCard:async()=>null,...o},id:'a/b'});
+ assert.deepEqual(await core.askSite(site({fetchMetadata:async()=>({id:7})})),{metadata:{id:7}});
+ assert.deepEqual(await core.askSite(site({})),{gone:true});
+ assert.equal((await core.askSite(site({}),false)).error.message,'no answer');
+ assert.equal((await core.askSite(site({fetchRemoteCard:async()=>{throw new Error('403')}}))).error.message,'403');
+ assert.ok((await core.askSite(site({fetchRemoteCard:async()=>({})}))).error);
+ const chub={name:'ChubAI',extNamespace:'chub',getListingName:m=>m.name,
+  setLinkInfo(c,l){c.data.extensions.chub={id:l.id,full_path:l.fullPath,pageName:l.pageName}},getLinkInfo:c=>c.data.extensions.chub?.id?{}:null};
+ assert.deepEqual(core.linkFields(chub,'a/b',{id:7,name:'B'}),{'extensions.chub':{id:7,full_path:'a/b',pageName:'B'},'extensions.cl':null});
+ assert.throws(()=>core.linkFields({...chub,getLinkInfo:()=>null},'a/b',{id:7}),/did not accept/);
+ const ext={botbooru:{id:5,slug:'x'},cl:{tagline:'t'}};
+ assert.deepEqual(core.undoFields(ext,'botbooru','chub'),{'extensions.botbooru':{id:5,slug:'x'},'extensions.cl':{tagline:'t'}});
+ assert.deepEqual(core.undoFields({},null,'chub'),{'extensions.chub':null,'extensions.cl':null});
+});

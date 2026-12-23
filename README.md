@@ -1,4 +1,4 @@
-# Cardex · 0.10.0
+# Cardex · 0.11.0
 
 Browse [cardex.zip](https://cardex.zip), a public archive of character cards from 18 sites, in Project Σ's Online view. Import a card through its original site while it is still up, or from the Cardex archive once it is gone.
 
@@ -38,7 +38,7 @@ Use the picture button in the search bar, or drop or paste a picture onto it. Ca
 
 ## Find a live copy
 
-Right-click a character in your library (long-press on phones). Cardex looks it up by its site link, or by its picture, and lists the other live copies and the archive. Link this copies the address and opens Sigma's own Link window, where you press Unlink, paste and press Link. The card's text never changes.
+Right-click a character in your library (long-press on phones). Cardex looks it up by its site link, or by its picture, and lists the other live copies and the archive. Link this checks that copy is still up and links the character to it in one click, in place of the old link. If the site can't be reached, nothing changes. Undo puts the old link back. The card's text never changes.
 
 ## What it sends
 
@@ -51,6 +51,7 @@ Cardex's web addresses aren't a guaranteed public API and may change. Origin and
 
 ## Changes
 
+- **0.11.0**: Link this links in one click, with Undo.
 - **0.10.0**: creator pages, opened from creator names or by other extensions.
 - **0.9.2**: empty and failed searches use Sigma's own screens. A failed next page keeps the cards already loaded.
 - **0.9.1**: other extensions' card buttons and Features lists work here.
