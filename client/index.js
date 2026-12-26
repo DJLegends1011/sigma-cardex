@@ -49,6 +49,8 @@ export default {
         const provider=new Cardex();
         provider.view.settings=ctx.settings;
         provider.view.sites=()=>ctx.providers.list();
+        provider.view.onNsfwChange=nsfw=>ctx.events.emit('nsfw',{nsfw});
+        ctx.commands.register('nsfw',({value}={})=>provider.view.setNsfw(value),{title:'Read or set Cardex NSFW filter'});
         await ctx.providers.register(provider,{name:'Cardex',extNamespace:'cardex',hosts:['cardex.zip'],
             searchPrefixes:['cardex'],icon:'fa-solid fa-layer-group',iconUrl:'https://cardex.zip/apple-touch-icon.png',dir:null,browseCss:false,
             beta:true,avatarTap:{imgId:'cdxAvatar',dataFull:true}});

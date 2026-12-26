@@ -101,11 +101,7 @@ export class CardexView extends BrowseView {
         el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
         el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
         el('Sort').onchange=el('Refresh').onclick=()=>this.reload();
-        el('Nsfw').onclick=()=>{
-            this.nsfw=contentSetting(this.settings,!this.nsfw);
-            updateNsfwToggleButton('cdxNsfw',this.nsfw);
-            this.reload();
-        };
+        el('Nsfw').onclick=()=>this.setNsfw(!this.nsfw);
         el('Next').onclick=()=>this.reload({append:true});
         el('Grid').onclick=e=>{
             const id=e.target.closest('[data-cdx]')?.dataset.cdx;
@@ -117,6 +113,15 @@ export class CardexView extends BrowseView {
     }
     canLoadMore(){return this.more && !this.busy}
     hasData(){return !!this.hits?.length}
+    setNsfw(value){
+        const next=contentSetting(this.settings,typeof value==='boolean'?value:undefined);
+        if(typeof value==='boolean'){
+            this.nsfw=next;
+            if(el('Nsfw')){updateNsfwToggleButton('cdxNsfw',next);this.reload()}
+            this.onNsfwChange?.(next);
+        }
+        return next;
+    }
     wireImage(){
         const file=el('ImageFile'),bar=el('Query').closest('.browse-search-input-wrapper');
         el('ImageBtn').onclick=el('ImageChange').onclick=()=>{file.value='';file.click()};

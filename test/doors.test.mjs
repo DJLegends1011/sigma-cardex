@@ -24,3 +24,9 @@ test('online.open with a creator lands in the app\'s creator scope',()=>{
  assert.match(body('browseCreatorFromManager'),/creatorKey\(creator\?\.id\)[\s\S]*enterCreatorScope\(/);
  assert.match(view,/get creatorScope\(\)\{/);assert.match(view,/search\(\{author:this\.creator\?\.key/);
 });
+test('publishes cardex.nsfw command and change event for companion extensions',async ()=>{
+ const entry=await read('client/index.js');
+ assert.match(entry,/ctx\.commands\.register\('nsfw'/);
+ assert.match(entry,/ctx\.events\.emit\('nsfw'/);
+ assert.match(body('setNsfw'),/contentSetting\(this\.settings[\s\S]*this\.onNsfwChange\?\.\(next\)/);
+});

@@ -1,4 +1,4 @@
-# Cardex · 0.13.0
+# Cardex · 0.14.0
 
 <p align="center">
   <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
@@ -77,6 +77,7 @@ Cardex works beside Sigma's own site providers, not instead of them. If cardex.z
 
 ## Changes
 
+- **0.14.0**: Publishes `cardex.nsfw` and `ext:cardex:nsfw` so other extensions can follow Cardex's SFW / NSFW switch.
 - **0.13.0**: Other extensions can ask for the original first (`character.import` with `options: { original: true }`).
 - **0.12.0**: Find on Cardex by picture, from the library.
 - **0.11.0**: Link this links in one click, with Undo.
