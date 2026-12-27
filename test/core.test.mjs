@@ -96,6 +96,23 @@ test('0.15: every Cardex sort, lorebook kind, created dates and archive filters;
  assert.throws(()=>core.searchUrl({advanced:{added_after:'2025-02-01',added_before:'2025-01-01'}}),/date range/);
  assert.ok(core.rangesOk({created_after:'2025-01-01'}));assert.ok(core.rangesOk({added_after:'2025-01-01',added_before:'2025-01-01'}));
 });
+test('0.16: Semantic needs words, drops sort and Search in; Search in scopes Text only',()=>{
+ const q=o=>new URL(core.searchUrl(o)).searchParams;
+ const sem={mode:'semantic'};
+ let p=q({q:'a lighthouse keeper who hates visitors',advanced:sem,sort:'name',fields:['name']});
+ assert.equal(p.get('mode'),'semantic');assert.equal(p.has('sort'),false);assert.equal(p.has('fields'),false);
+ p=q({q:'',advanced:sem,sort:'name'});
+ assert.equal(p.has('mode'),false,'no words, no semantic');assert.equal(p.has('sort'),false,'greyed sort is never sent');
+ p=q({q:'knight',advanced:sem,author:'chub/A',tags:new Map([['fantasy','include']]),deleted:{all:true}});
+ assert.equal(p.get('mode'),'semantic');assert.equal(p.get('author'),'chub/A');assert.equal(p.get('tags'),'fantasy');assert.equal(p.get('deleted_from_source'),'1');
+ assert.equal(p.has('advanced'),false);assert.equal([...p.keys()].includes('mode'),true);
+ p=q({q:'lighthouse',fields:['lorebook','name','bogus']});
+ assert.equal(p.get('fields'),'name,lorebook','Cardex order, unknown dropped');assert.equal(p.has('mode'),false);
+ assert.equal(q({fields:['name']}).has('fields'),false,'no words, no scope');
+ assert.equal(q({q:'x',fields:[]}).has('fields'),false);
+ assert.deepEqual(core.SEARCH_FIELDS.map(([k])=>k),['name','description','character','lorebook']);
+ assert.equal(core.isSemantic(sem,'  '),false);assert.equal(core.isSemantic({},'x'),false);
+});
 test('the provider declares safe per-account defaults and restores the saved switch',async()=>{
  const {readFile}=await import('node:fs/promises');
  const manifest=JSON.parse(await readFile(new URL('../manifest.json',import.meta.url),'utf8'));

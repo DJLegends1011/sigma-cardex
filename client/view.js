@@ -14,8 +14,11 @@ export class CardexView extends BrowseView {
     filters=new Filters(this);
     get gridElementId(){return 'cdxGrid'}
     get previewModalId(){return 'cdxPreview'}
-    get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:'cdxSort',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
+    // The phone sheet's Sort By reads this when it opens: Sigma's generic sheet has no stand-in of its own, so Semantic names ours.
+    get mobileFilterIds(){return {tags:'cdxTagsBtn',filters:'cdxFiltersBtn',sort:this.filters?.semantic?'cdxSortStandIn':'cdxSort',nsfw:'cdxNsfw',refresh:'cdxRefresh'}}
     getSearchInputId(){return 'cdxQuery'}
+    // The phone's search sheet says the same as the bar: Semantic wants a description, not keywords.
+    getSearchPlaceholder(){return this.filters?.semantic?'Describe the character you want…':'Search Cardex characters…'}
     _getImageGridIds(){return [this.gridElementId]}
     creator=null;
     query='';
@@ -86,6 +89,7 @@ export class CardexView extends BrowseView {
         super.init();
         this.filters.attach();
         CoreAPI.initCustomSelect(el('Sort'));
+        this.filters.syncMode();
         this.hits=[];
         this.nsfw=contentSetting(this.settings);
         this.query='';

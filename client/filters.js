@@ -1,10 +1,10 @@
 import {tagDirectory} from './cardex-api.js';
 import {Sources} from './sources.js';
-import {rangesOk} from './core.js';
+import {rangesOk,SEARCH_FIELDS} from './core.js';
 import {formatNumber} from '/modules/providers/provider-utils.js';
 import CoreAPI from '/modules/core-api.js';
 import {featureFilterState, renderFeatureFilterItems, libraryFeatureRows, activeFeatureRows, featurePasses,
-    tagStateButtonHtml, countActiveFeatures, setFilterCount} from '/modules/providers/browse-view.js';
+    tagStateButtonHtml, countActiveFeatures, setFilterCount, setFeatureRowsDisabled, syncSortStandIn} from '/modules/providers/browse-view.js';
 
 const el = id => document.getElementById('cdx'+id);
 // Advanced Options: Cardex's own labels. Created is the card's date on its source; added is when Cardex archived it.
@@ -13,6 +13,10 @@ const RANGES=[['min_tokens','Min Tokens','text-width'],['max_tokens','Max Tokens
     ['created_after','Created after','feather'],['created_before','Created before','feather']];
 // Rows that answer each other: turning one on turns the other off.
 const OPPOSITES={hideRemoved:'deletedAll',deletedAll:'hideRemoved'};
+const fieldKey=key=>'in'+key[0].toUpperCase()+key.slice(1);
+const SEMANTIC_NOTE='Semantic search reads the whole card and orders by closeness';
+// Sigma's stand-in for "no sort applies" (Botbooru's uploader view, Chub's timeline): the sort hides, a greyed order takes its place.
+const CLOSEST=Object.freeze({label:'Closest match',icon:'fa-solid fa-brain',title:'Semantic search orders by closeness, so the sort doesn\'t apply'});
 export class Filters {
     tags=new Map();
     selected=new Map();
@@ -28,6 +32,10 @@ export class Filters {
             {key:'withLorebook',id:'cdxWithLorebook',section:'content',label:'Characters with a lorebook',icon:'fa-book',labelTitle:'Only characters whose card carries a lorebook, embedded or attached by the source'},
             {key:'deletedAll',id:'cdxDeletedAll',section:'archive',label:'Deleted from all sources',icon:'fa-box-archive',labelTitle:'Cards that survive only in the Cardex archive'},
             {key:'deletedAny',id:'cdxDeletedAny',section:'archive',label:'Deleted from a source',icon:'fa-link-slash',labelTitle:'Cards removed from at least one site Cardex knows'},
+            // A checkbox, not a dropdown: Sigma 1.8.0's custom select hides the menu it sits in when opened (Chub's Sort Direction does the same).
+            {key:'semantic',id:'cdxSemantic',section:'mode',label:'Semantic (by meaning)',icon:'fa-brain',labelTitle:'Describe the character you want; Cardex finds cards by meaning, closest first, up to 240'},
+            // Text search only; none ticked searches everywhere, as on Cardex.
+            ...SEARCH_FIELDS.map(([key,label,icon])=>({key:fieldKey(key),id:'cdxIn'+key,section:'searchin',label,icon,labelTitle:`Match your words in ${label.toLowerCase()} only (Text search)`})),
             ...libraryFeatureRows('cdx',()=>view,x=>!view.isHitInLibrary(x)&&view.possibleMatchTierFor(x)?.show),
         ];
         this.state=featureFilterState(this.table);
@@ -35,7 +43,23 @@ export class Filters {
     /** The Features choices searchUrl sends to Cardex. */
     get params(){
         const s=this.state;
-        return {hideForks:s.hideForks,withLorebook:s.withLorebook,deleted:{all:s.deletedAll,any:s.deletedAny}};
+        return {hideForks:s.hideForks,withLorebook:s.withLorebook,deleted:{all:s.deletedAll,any:s.deletedAny},
+            fields:SEARCH_FIELDS.map(([key])=>key).filter(key=>s[fieldKey(key)])};
+    }
+    get semantic(){return this.advanced.mode==='semantic'}
+    /** Semantic has no sort and no Search in: the sort gives way to Sigma's stand-in, Search in rows grey with the reason. */
+    syncMode(){
+        const on=this.semantic,sort=document.getElementById('cdxSort');
+        if(sort?._customSelect){
+            sort._customSelect.container.classList.toggle('hidden',on);
+            syncSortStandIn(sort,on?CLOSEST:null,[CLOSEST]);
+            // named, so the phone's filter sheet can show it while Semantic is on (see the view's mobileFilterIds)
+            const standIn=sort.closest('.browse-sort-container')?.querySelector('select.browse-sort-standin');
+            if(standIn)standIn.id='cdxSortStandIn';
+        }
+        setFeatureRowsDisabled(this.table.filter(f=>f.section==='searchin'),on,SEMANTIC_NOTE);
+        const q=document.getElementById('cdxQuery');
+        if(q)q.placeholder=on?'Describe the character you want…':'Search Cardex characters…';
     }
     /** Set one row from code (an opposite switched off), keeping its checkbox and the badge in step. */
     setFeature(key,on){
@@ -65,7 +89,7 @@ export class Filters {
                 <div class="cdx-sources-mobile">
                     <button class="glass-btn cdx-picture-mobile" data-cdx-picture title="Find Cardex cards that use the same picture"><i class="fa-solid fa-image"></i> Search by picture</button>
                     <hr class="browse-filter-divider">${this.sources.body()}<hr class="browse-filter-divider"></div>
-                ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'archive',title:'Archive:'},{key:'library',title:'Library:'}],this.table)}
+                ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'archive',title:'Archive:'},{key:'mode',title:'Search mode:'},{key:'searchin',title:'Search in:'},{key:'library',title:'Library:'}],this.table)}
             </div></div>`;
     }
     attach(){
@@ -82,27 +106,33 @@ export class Filters {
             menu.onclick=e=>e.stopPropagation();
         }
         this.view._registerDropdownDismiss(pairs);
+        const prefs=this.view.settings;
+        this.advanced={...prefs.get('advanced')};
+        this.state.semantic=this.semantic;
         this.view.wireFeatureFilters(this.table,this.state,f=>{
             const on=this.state[f.key];
+            // Search mode is saved with Advanced Options, so it survives a reload like them.
+            if(f.key==='semantic'){
+                const next={...this.advanced};if(on)next.mode='semantic';else delete next.mode;
+                this.advanced=next;prefs.set('advanced',next);this.syncMode();
+            }
             if(on&&OPPOSITES[f.key]&&this.state[OPPOSITES[f.key]])this.setFeature(OPPOSITES[f.key],false);
             this.view.reload();
         },{
             badge:()=>setFilterCount(el('FiltersBtn'),'Features',countActiveFeatures(this.table,this.state))});
-        const prefs=this.view.settings;
         this.sources.attach(prefs);
         const saved=prefs.get('starredTags');
         for(const t of Array.isArray(saved)?saved:[])if(t?.slug&&t.label)this.stars.set(t.slug,t);
-        this.advanced={...prefs.get('advanced')};
         const fields=[...el('TagsDropdown').querySelectorAll('[data-cdx-range]')];
         for(const field of fields){
             field.value=this.advanced[field.dataset.cdxRange]||'';
             field.onchange=()=>{
-                const next={};
+                const next=this.advanced.mode?{mode:this.advanced.mode}:{};
                 for(const f of fields)if(f.value)next[f.dataset.cdxRange]=f.type==='number'?f.valueAsNumber:f.value;
                 const bad=fields.some(f=>!f.validity.valid)||next.min_tokens>next.max_tokens||!rangesOk(next);
                 el('RangeError').hidden=!bad;
                 if(bad){el('RangeError').textContent='Check token and date ranges.';return}
-                this.advanced=next;prefs.set('advanced',next);this.badge();this.view.reload();
+                this.advanced=next;prefs.set('advanced',next);this.badge();this.syncMode();this.view.reload();
             };
         }
         this.badge();

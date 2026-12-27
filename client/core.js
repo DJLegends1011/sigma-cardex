@@ -40,7 +40,12 @@ export const SORTS=[
     ['tokens_desc','Most tokens','fa-coins'],['tokens_asc','Fewest tokens','fa-coins'],
 ];
 const DATE_RANGES=[['added_after','added_before'],['created_after','created_before']];
-export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, withLorebook=false, deleted={}, advanced={}}) {
+// Cardex's "Search in" fields and labels (capabilities: fields). They scope Text search only.
+export const SEARCH_FIELDS=[['name','Name','fa-signature'],['description','Tagline and description','fa-align-left'],
+    ['character','Character definition','fa-user-pen'],['lorebook','Lorebook, creator and tags','fa-book-open']];
+/** Advanced Options' Search mode: Semantic searches by meaning, needs words, orders by closeness (no sort) and stops at 240 results. */
+export function isSemantic(advanced={},q=''){return advanced.mode==='semantic'&&!!q.trim()}
+export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, withLorebook=false, deleted={}, fields=[], advanced={}}) {
     const params = new URLSearchParams({kind:withLorebook?'character_lorebook':'character', page:String(page)});
     // A creator belongs to one source: the Sources choice would only empty their page.
     if(author){
@@ -49,6 +54,13 @@ export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, p
     }
     else for(const [key,value] of Object.entries(sourceParams(picked,chub))) params.set(key,value);
     if (q.trim()) params.set('q',q.trim());
+    // The mode alone decides what applies, so a greyed sort is never sent: with no words Cardex just lists its default order.
+    const semanticMode=advanced.mode==='semantic';
+    if(isSemantic(advanced,q)) params.set('mode','semantic');
+    else if(!semanticMode&&q.trim()){
+        const scoped=SEARCH_FIELDS.map(([key])=>key).filter(key=>fields.includes(key));
+        if(scoped.length) params.set('fields',scoped.join(','));
+    }
     for (const [state,key] of [['include','tags'],['exclude','not_tags']]) {
         const selected=[...tags].filter(([,v])=>v===state).map(([slug])=>slug);
         if(selected.length) params.set(key,selected.join(','));
@@ -64,7 +76,7 @@ export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, p
     if(deleted.any) params.set('deleted_from_any_source','1');
     // Sigma's switch has two states, like every Online site: SFW only, or everything (never nsfw=only).
     if (!nsfw) params.set('nsfw','exclude');
-    if (sort && SORTS.some(([value])=>value===sort)) params.set('sort',sort);
+    if (!semanticMode && sort && SORTS.some(([value])=>value===sort)) params.set('sort',sort);
     return `${origin}/api/v1/search?${params}`;
 }
 /** Each after/before pair the right way round; one side alone is fine. Dates are YYYY-MM-DD, so text order is date order. */
