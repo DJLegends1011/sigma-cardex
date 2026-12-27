@@ -79,15 +79,15 @@ test('advanced filters preserve a selected source and reject reversed ranges',()
  assert.equal(params.get('min_tokens'),'500');assert.equal(params.get('added_before'),'2026-02-01');assert.equal(params.get('source'),'chub');assert.equal(params.has('nsfw'),false);
  assert.throws(()=>core.searchUrl({advanced:{min_tokens:800,max_tokens:200}}));
 });
-test('0.15: every Cardex sort, lorebook kind, 3-way NSFW, created dates and archive filters',()=>{
+test('0.15: every Cardex sort, lorebook kind, created dates and archive filters; NSFW stays two-state',()=>{
  const q=o=>new URL(core.searchUrl(o)).searchParams;
  assert.deepEqual(core.SORTS.map(([v])=>v),['','popular','newest','oldest','created_desc','created_asc','name','name_desc','tokens_desc','tokens_asc']);
  for(const [v] of core.SORTS.slice(1))assert.equal(q({sort:v}).get('sort'),v);
  assert.equal(q({sort:''}).has('sort'),false);assert.equal(q({sort:'bogus'}).has('sort'),false);
  assert.equal(q({}).get('kind'),'character');assert.equal(q({withLorebook:true}).get('kind'),'character_lorebook');
- assert.equal(q({nsfw:true,onlyNsfw:true}).get('nsfw'),'only');
- assert.equal(q({nsfw:false,onlyNsfw:true}).get('nsfw'),'exclude','SFW wins over Only NSFW');
- assert.equal(q({nsfw:true}).has('nsfw'),false);
+ assert.equal(q({nsfw:true}).has('nsfw'),false,'NSFW on shows both');
+ assert.equal(q({nsfw:true,onlyNsfw:true}).has('nsfw'),false,'no Only NSFW');
+ assert.equal(q({nsfw:false}).get('nsfw'),'exclude');
  const p=q({deleted:{all:true,any:true},advanced:{created_after:'2024-01-01',created_before:'2024-06-30'}});
  assert.equal(p.get('deleted_from_source'),'1');assert.equal(p.get('deleted_from_any_source'),'1');
  assert.equal(p.get('created_after'),'2024-01-01');assert.equal(p.get('created_before'),'2024-06-30');

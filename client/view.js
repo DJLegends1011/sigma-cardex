@@ -117,8 +117,6 @@ export class CardexView extends BrowseView {
         const next=contentSetting(this.settings,typeof value==='boolean'?value:undefined);
         if(typeof value==='boolean'){
             this.nsfw=next;
-            // SFW leaves nothing for Only NSFW to show, so it goes off with it.
-            if(!next&&this.filters.state.onlyNsfw)this.filters.setFeature('onlyNsfw',false);
             if(el('Nsfw')){updateNsfwToggleButton('cdxNsfw',next);this.reload()}
             this.onNsfwChange?.(next);
         }

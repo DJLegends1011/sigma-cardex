@@ -40,7 +40,7 @@ export const SORTS=[
     ['tokens_desc','Most tokens','fa-coins'],['tokens_asc','Fewest tokens','fa-coins'],
 ];
 const DATE_RANGES=[['added_after','added_before'],['created_after','created_before']];
-export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, onlyNsfw=false, sort='', tags=new Map(), hideForks=false, withLorebook=false, deleted={}, advanced={}}) {
+export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, withLorebook=false, deleted={}, advanced={}}) {
     const params = new URLSearchParams({kind:withLorebook?'character_lorebook':'character', page:String(page)});
     // A creator belongs to one source: the Sources choice would only empty their page.
     if(author){
@@ -62,9 +62,8 @@ export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, p
     // Cardex's two archive filters: gone from every site it knows, or from at least one.
     if(deleted.all) params.set('deleted_from_source','1');
     if(deleted.any) params.set('deleted_from_any_source','1');
-    // Only NSFW narrows the NSFW switch; with SFW on it would ask for nothing, so SFW wins.
+    // Sigma's switch has two states, like every Online site: SFW only, or everything (never nsfw=only).
     if (!nsfw) params.set('nsfw','exclude');
-    else if (onlyNsfw) params.set('nsfw','only');
     if (sort && SORTS.some(([value])=>value===sort)) params.set('sort',sort);
     return `${origin}/api/v1/search?${params}`;
 }

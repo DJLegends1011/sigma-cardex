@@ -26,7 +26,6 @@ export class Filters {
             {key:'hideForks',id:'cdxHideForks',section:'content',label:'Hide forks',icon:'fa-code-fork'},
             {key:'hideRemoved',id:'cdxHideRemoved',section:'content',label:'Hide removed listings',icon:'fa-eye-slash',exclude:x=>x.removed},
             {key:'withLorebook',id:'cdxWithLorebook',section:'content',label:'Characters with a lorebook',icon:'fa-book',labelTitle:'Only characters whose card carries a lorebook, embedded or attached by the source'},
-            {key:'onlyNsfw',id:'cdxOnlyNsfw',section:'content',label:'Only NSFW',icon:'fa-fire-flame-curved',labelTitle:'Only cards Cardex labels NSFW (turns NSFW on)'},
             {key:'deletedAll',id:'cdxDeletedAll',section:'archive',label:'Deleted from all sources',icon:'fa-box-archive',labelTitle:'Cards that survive only in the Cardex archive'},
             {key:'deletedAny',id:'cdxDeletedAny',section:'archive',label:'Deleted from a source',icon:'fa-link-slash',labelTitle:'Cards removed from at least one site Cardex knows'},
             ...libraryFeatureRows('cdx',()=>view,x=>!view.isHitInLibrary(x)&&view.possibleMatchTierFor(x)?.show),
@@ -36,9 +35,9 @@ export class Filters {
     /** The Features choices searchUrl sends to Cardex. */
     get params(){
         const s=this.state;
-        return {hideForks:s.hideForks,withLorebook:s.withLorebook,onlyNsfw:s.onlyNsfw,deleted:{all:s.deletedAll,any:s.deletedAny}};
+        return {hideForks:s.hideForks,withLorebook:s.withLorebook,deleted:{all:s.deletedAll,any:s.deletedAny}};
     }
-    /** Set one row from code (an opposite, or SFW clearing Only NSFW), keeping its checkbox and the badge in step. */
+    /** Set one row from code (an opposite switched off), keeping its checkbox and the badge in step. */
     setFeature(key,on){
         this.state[key]=on;
         const box=document.getElementById(this.table.find(f=>f.key===key).id);
@@ -86,8 +85,6 @@ export class Filters {
         this.view.wireFeatureFilters(this.table,this.state,f=>{
             const on=this.state[f.key];
             if(on&&OPPOSITES[f.key]&&this.state[OPPOSITES[f.key]])this.setFeature(OPPOSITES[f.key],false);
-            // Only NSFW needs NSFW on; the switch reloads for us then.
-            if(f.key==='onlyNsfw'&&on&&!this.view.nsfw){this.view.setNsfw(true);return}
             this.view.reload();
         },{
             badge:()=>setFilterCount(el('FiltersBtn'),'Features',countActiveFeatures(this.table,this.state))});
