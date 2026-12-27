@@ -1,11 +1,18 @@
 import {tagDirectory} from './cardex-api.js';
 import {Sources} from './sources.js';
+import {rangesOk} from './core.js';
 import {formatNumber} from '/modules/providers/provider-utils.js';
 import CoreAPI from '/modules/core-api.js';
 import {featureFilterState, renderFeatureFilterItems, libraryFeatureRows, activeFeatureRows, featurePasses,
     tagStateButtonHtml, countActiveFeatures, setFilterCount} from '/modules/providers/browse-view.js';
 
 const el = id => document.getElementById('cdx'+id);
+// Advanced Options: Cardex's own labels. Created is the card's date on its source; added is when Cardex archived it.
+const RANGES=[['min_tokens','Min Tokens','text-width'],['max_tokens','Max Tokens','text-width'],
+    ['added_after','Added after','calendar-day'],['added_before','Added before','calendar-day'],
+    ['created_after','Created after','feather'],['created_before','Created before','feather']];
+// Rows that answer each other: turning one on turns the other off.
+const OPPOSITES={hideRemoved:'deletedAll',deletedAll:'hideRemoved'};
 export class Filters {
     tags=new Map();
     selected=new Map();
@@ -18,9 +25,25 @@ export class Filters {
         this.table=[
             {key:'hideForks',id:'cdxHideForks',section:'content',label:'Hide forks',icon:'fa-code-fork'},
             {key:'hideRemoved',id:'cdxHideRemoved',section:'content',label:'Hide removed listings',icon:'fa-eye-slash',exclude:x=>x.removed},
+            {key:'withLorebook',id:'cdxWithLorebook',section:'content',label:'Characters with a lorebook',icon:'fa-book',labelTitle:'Only characters whose card carries a lorebook, embedded or attached by the source'},
+            {key:'onlyNsfw',id:'cdxOnlyNsfw',section:'content',label:'Only NSFW',icon:'fa-fire-flame-curved',labelTitle:'Only cards Cardex labels NSFW (turns NSFW on)'},
+            {key:'deletedAll',id:'cdxDeletedAll',section:'archive',label:'Deleted from all sources',icon:'fa-box-archive',labelTitle:'Cards that survive only in the Cardex archive'},
+            {key:'deletedAny',id:'cdxDeletedAny',section:'archive',label:'Deleted from a source',icon:'fa-link-slash',labelTitle:'Cards removed from at least one site Cardex knows'},
             ...libraryFeatureRows('cdx',()=>view,x=>!view.isHitInLibrary(x)&&view.possibleMatchTierFor(x)?.show),
         ];
         this.state=featureFilterState(this.table);
+    }
+    /** The Features choices searchUrl sends to Cardex. */
+    get params(){
+        const s=this.state;
+        return {hideForks:s.hideForks,withLorebook:s.withLorebook,onlyNsfw:s.onlyNsfw,deleted:{all:s.deletedAll,any:s.deletedAny}};
+    }
+    /** Set one row from code (an opposite, or SFW clearing Only NSFW), keeping its checkbox and the badge in step. */
+    setFeature(key,on){
+        this.state[key]=on;
+        const box=document.getElementById(this.table.find(f=>f.key===key).id);
+        if(box)box.checked=on;
+        setFilterCount(el('FiltersBtn'),'Features',countActiveFeatures(this.table,this.state));
     }
     markup(){
         return `${this.sources.button()}
@@ -32,9 +55,9 @@ export class Filters {
                 <div class="browse-tags-list" id="cdxTagsList" aria-label="Cardex tags"></div>
                 <hr class="browse-filter-divider">
                 <div class="dropdown-section-title"><i class="fa-solid fa-gear"></i> Advanced Options</div>
-                ${[['min_tokens','Min Tokens','text-width'],['max_tokens','Max Tokens','text-width'],['added_after','Added after','calendar-day'],['added_before','Added before','calendar-day']].map(([key,label,icon])=>`<div class="browse-advanced-option">
+                ${RANGES.map(([key,label,icon])=>`<div class="browse-advanced-option">
                     <label for="cdx${key}"><i class="fa-solid fa-${icon}"></i> ${label}</label>
-                    <input id="cdx${key}" data-cdx-range="${key}" class="glass-input-small" ${key.startsWith('added')?'type="date"':'type="number" min="0" step="1" placeholder="Any"'}></div>`).join('')}
+                    <input id="cdx${key}" data-cdx-range="${key}" class="glass-input-small" ${key.endsWith('tokens')?'type="number" min="0" step="1" placeholder="Any"':'type="date"'}></div>`).join('')}
                 <div id="cdxRangeError" role="alert" hidden></div>
             </div></div>
             <div class="browse-more-filters u-relative">
@@ -43,7 +66,7 @@ export class Filters {
                 <div class="cdx-sources-mobile">
                     <button class="glass-btn cdx-picture-mobile" data-cdx-picture title="Find Cardex cards that use the same picture"><i class="fa-solid fa-image"></i> Search by picture</button>
                     <hr class="browse-filter-divider">${this.sources.body()}<hr class="browse-filter-divider"></div>
-                ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'library',title:'Library:'}],this.table)}
+                ${renderFeatureFilterItems([{key:'content',title:'Content:'},{key:'archive',title:'Archive:'},{key:'library',title:'Library:'}],this.table)}
             </div></div>`;
     }
     attach(){
@@ -60,7 +83,13 @@ export class Filters {
             menu.onclick=e=>e.stopPropagation();
         }
         this.view._registerDropdownDismiss(pairs);
-        this.view.wireFeatureFilters(this.table,this.state,()=>this.view.reload(),{
+        this.view.wireFeatureFilters(this.table,this.state,f=>{
+            const on=this.state[f.key];
+            if(on&&OPPOSITES[f.key]&&this.state[OPPOSITES[f.key]])this.setFeature(OPPOSITES[f.key],false);
+            // Only NSFW needs NSFW on; the switch reloads for us then.
+            if(f.key==='onlyNsfw'&&on&&!this.view.nsfw){this.view.setNsfw(true);return}
+            this.view.reload();
+        },{
             badge:()=>setFilterCount(el('FiltersBtn'),'Features',countActiveFeatures(this.table,this.state))});
         const prefs=this.view.settings;
         this.sources.attach(prefs);
@@ -73,7 +102,7 @@ export class Filters {
             field.onchange=()=>{
                 const next={};
                 for(const f of fields)if(f.value)next[f.dataset.cdxRange]=f.type==='number'?f.valueAsNumber:f.value;
-                const bad=fields.some(f=>!f.validity.valid)||next.min_tokens>next.max_tokens||next.added_after>next.added_before;
+                const bad=fields.some(f=>!f.validity.valid)||next.min_tokens>next.max_tokens||!rangesOk(next);
                 el('RangeError').hidden=!bad;
                 if(bad){el('RangeError').textContent='Check token and date ranges.';return}
                 this.advanced=next;prefs.set('advanced',next);this.badge();this.view.reload();

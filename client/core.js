@@ -31,8 +31,17 @@ export function creatorKey(value){
     }
     return raw.length<=1000 && /^[\w-]+\/[^\/\\?#\s][^\/\\?#]*$/.test(raw)?raw:null;
 }
-export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, sort='', tags=new Map(), hideForks=false, advanced={}}) {
-    const params = new URLSearchParams({kind:'character', page:String(page)});
+// Cardex's own sorts and labels (GET /api/v1/capabilities). '' leaves the server's default: relevance with words, newest added without.
+export const SORTS=[
+    ['','Relevance','fa-magnifying-glass'],['popular','Popular','fa-fire'],
+    ['newest','Newest added','fa-calendar-plus'],['oldest','Oldest added','fa-hourglass'],
+    ['created_desc','Newest created','fa-feather'],['created_asc','Oldest created','fa-feather-pointed'],
+    ['name','Name, A to Z','fa-arrow-down-a-z'],['name_desc','Name, Z to A','fa-arrow-up-z-a'],
+    ['tokens_desc','Most tokens','fa-coins'],['tokens_asc','Fewest tokens','fa-coins'],
+];
+const DATE_RANGES=[['added_after','added_before'],['created_after','created_before']];
+export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, page=1, nsfw=false, onlyNsfw=false, sort='', tags=new Map(), hideForks=false, withLorebook=false, deleted={}, advanced={}}) {
+    const params = new URLSearchParams({kind:withLorebook?'character_lorebook':'character', page:String(page)});
     // A creator belongs to one source: the Sources choice would only empty their page.
     if(author){
         if(!creatorKey(author)) throw new Error('Unknown Cardex creator.');
@@ -44,15 +53,24 @@ export function searchUrl({author='', q='', sources:picked=new Map(), chub={}, p
         const selected=[...tags].filter(([,v])=>v===state).map(([slug])=>slug);
         if(selected.length) params.set(key,selected.join(','));
     }
-    for(const key of ['min_tokens','max_tokens','added_after','added_before']){
+    for(const key of ['min_tokens','max_tokens',...DATE_RANGES.flat()]){
         if(advanced[key])params.set(key,String(advanced[key]));
     }
     if(advanced.max_tokens && Number(advanced.min_tokens)>Number(advanced.max_tokens))throw new Error('Minimum tokens exceeds maximum.');
-    if(advanced.added_before && advanced.added_after>advanced.added_before)throw new Error('Check the date range.');
+    if(!rangesOk(advanced))throw new Error('Check the date range.');
     if(hideForks) params.set('exclude_forks','1');
+    // Cardex's two archive filters: gone from every site it knows, or from at least one.
+    if(deleted.all) params.set('deleted_from_source','1');
+    if(deleted.any) params.set('deleted_from_any_source','1');
+    // Only NSFW narrows the NSFW switch; with SFW on it would ask for nothing, so SFW wins.
     if (!nsfw) params.set('nsfw','exclude');
-    if (sort === 'newest') params.set('sort',sort);
+    else if (onlyNsfw) params.set('nsfw','only');
+    if (sort && SORTS.some(([value])=>value===sort)) params.set('sort',sort);
     return `${origin}/api/v1/search?${params}`;
+}
+/** Each after/before pair the right way round; one side alone is fine. Dates are YYYY-MM-DD, so text order is date order. */
+export function rangesOk(advanced={}){
+    return DATE_RANGES.every(([after,before])=>!advanced[after]||!advanced[before]||advanced[after]<=advanced[before]);
 }
 const slug = /^[a-zA-Z0-9_-]{1,240}$/;
 export function parse(value) {

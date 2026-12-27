@@ -17,6 +17,9 @@ html.cl-mobile .browse-tags-dropdown-container:has(#cdxSourcesBtn) { display: no
 #cdxTagsDropdown input[type=date] {width:132px;min-width:0;color-scheme:dark}
 #cdxTagsDropdown input[type=number] {width:100px}
 #cdxTagsDropdown .browse-advanced-option {flex-shrink:0}
+/* Six Advanced Options where core's sites have four: the tag list keeps its height and the menu scrolls once the screen runs out (phones keep core's 60vh sheet). */
+#cdxTagsDropdown {max-height:min(660px,calc(100dvh - 80px));overflow-y:auto}
+#cdxTagsList {flex-shrink:0}
 #cdxTagsList .browse-tag-filter-item {flex-shrink:0}
 #cdxImageBanner .cdx-image-thumb {width:36px;height:36px;object-fit:cover;border-radius:var(--radius-md);flex-shrink:0}
 #cdxImageBanner {margin-bottom:var(--space-md)}

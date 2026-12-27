@@ -3,7 +3,7 @@ import {paintPreview,dateText,loadingPreview} from './preview.js';
 import CoreAPI from '/modules/core-api.js';
 import {BrowseView, libraryCardClass, libraryBadgeHtml, cardTagsHtml, updateNsfwToggleButton} from '/modules/providers/browse-view.js';
 import {IMG_PLACEHOLDER,formatNumber,renderBrowseError} from '/modules/providers/provider-utils.js';
-import {contentSetting,creatorKey,imageRows,checkImage,droppedPictureUrl,findOriginal,IMAGE_TYPES} from './core.js';
+import {contentSetting,creatorKey,imageRows,checkImage,droppedPictureUrl,findOriginal,IMAGE_TYPES,SORTS} from './core.js';
 import {search, detail, imageSearch, pictureFromUrl} from './cardex-api.js';
 
 const el = suffix => document.getElementById('cdx'+suffix);
@@ -51,7 +51,7 @@ export class CardexView extends BrowseView {
     renderFilterBar(){
         this.filters=new Filters(this);
         return `<div class="browse-sort-container"><select class="glass-select" aria-label="Sort characters" id="cdxSort">
-            <option data-icon="fa-solid fa-magnifying-glass" value="">Relevance</option><option value="newest" data-icon="fa-solid fa-calendar-plus">Date added</option></select>
+            ${SORTS.map(([value,label,icon])=>`<option value="${value}" data-icon="fa-solid ${icon}">${label}</option>`).join('')}</select>
             </div>
             ${this.filters.markup()}
             <button id="cdxNsfw" class="glass-btn nsfw-toggle">SFW</button>
@@ -117,6 +117,8 @@ export class CardexView extends BrowseView {
         const next=contentSetting(this.settings,typeof value==='boolean'?value:undefined);
         if(typeof value==='boolean'){
             this.nsfw=next;
+            // SFW leaves nothing for Only NSFW to show, so it goes off with it.
+            if(!next&&this.filters.state.onlyNsfw)this.filters.setFeature('onlyNsfw',false);
             if(el('Nsfw')){updateNsfwToggleButton('cdxNsfw',next);this.reload()}
             this.onNsfwChange?.(next);
         }
@@ -188,7 +190,7 @@ export class CardexView extends BrowseView {
         if(!append){this.hits=[];this.more=false;CoreAPI.renderSkeletonGrid(grid)}
         try {
             const result=this.image?await this.imageHits(signal)
-                :await search({author:this.creator?.key,q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,hideForks:this.filters.state.hideForks},signal);
+                :await search({author:this.creator?.key,q:this.query,sources:this.filters.sources.picked,chub:this.filters.sources.chub,sort:el('Sort').value,nsfw:this.nsfw,page,tags:this.filters.tags,advanced:this.filters.advanced,...this.filters.params},signal);
             if(signal.aborted||this.showsList) return;
 
             const excluded=new Set(this.persistentExcludeTags().map(t=>t.toLowerCase()));

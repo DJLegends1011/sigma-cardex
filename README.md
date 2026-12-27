@@ -1,4 +1,4 @@
-# Cardex · 0.14.0
+# Cardex · 0.15.0
 
 <p align="center">
   <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
@@ -31,11 +31,11 @@ Later updates only need Reload on the extension's row.
 
 ## Browse
 
-- **Search** by words, sorted by relevance or date added. Cardex itself leaves out cards with no picture or under 300 tokens.
+- **Search** by words. Sort by any of Cardex's ten orders: relevance, popular, newest or oldest added, newest or oldest created, name either way, most or fewest tokens. Cardex itself leaves out cards with no picture or under 300 tokens.
 - **Sources**: each of the 18 sites cycles include, exclude, off. Cardex takes one list, so excluded sites are ignored while any site is included. Chub verified and Chub recommended work when Chub is the only included site.
-- **Tags**: Cardex's own tag list with card counts. The star pins a tag to the top. Advanced Options hold token and date limits.
-- **Features**: hide forks, removed listings, characters you own and possible matches. Lists from your other extensions, such as Local Backups, appear here too.
-- **SFW / NSFW** follows Cardex's labels and starts on SFW.
+- **Tags**: Cardex's own tag list with card counts. The star pins a tag to the top. Advanced Options hold token limits, the dates Cardex added a card, and the dates its source created it.
+- **Features**: hide forks, removed listings, characters you own and possible matches; show only characters with a lorebook, or only NSFW. **Archive** finds cards deleted from every source (kept only by Cardex; it and Hide removed listings switch each other off) or from at least one. Lists from your other extensions, such as Local Backups, appear here too.
+- **SFW / NSFW** follows Cardex's labels and starts on SFW. Only NSFW turns NSFW on; switching back to SFW turns Only NSFW off.
 - **Creators**: click a creator's name on a card or in a preview to see their cards. Sources don't apply there.
 
 Sources, pinned tags, Advanced Options and the NSFW switch are saved per account. On phones, Sources and Search by picture are inside Features.
@@ -67,9 +67,7 @@ Cardex's web addresses aren't a guaranteed public API and may change. Origin and
 
 ## To-do
 
-- [ ] More sorts. Cardex can already do popular, oldest, most and least tokens, and name; only relevance and newest are wired up
 - [ ] Search by meaning ("a lighthouse keeper who hates visitors"), which Cardex supports
-- [ ] Filter by when a card was made, not only when Cardex found it
 - [ ] Look into live lists from the sites themselves, such as JanitorAI's Trending and DataCat's scores, with Cardex filling in cards that are gone. Cardex has no trending of its own, and JanitorAI's lists sit behind its login and Cloudflare
 - [ ] Card versions: see what changed between copies of the same card
 
@@ -77,6 +75,7 @@ Cardex works beside Sigma's own site providers, not instead of them. If cardex.z
 
 ## Changes
 
+- **0.15.0**: All ten Cardex sorts. Features: characters with a lorebook, Only NSFW, and an Archive section (deleted from all sources, deleted from a source). Advanced Options: created after / before.
 - **0.14.0**: Publishes `cardex.nsfw` and `ext:cardex:nsfw` so other extensions can follow Cardex's SFW / NSFW switch.
 - **0.13.0**: Other extensions can ask for the original first (`character.import` with `options: { original: true }`).
 - **0.12.0**: Find on Cardex by picture, from the library.
