@@ -117,6 +117,75 @@ export function download(detail) {
     }
     return null;
 }
+// Cardex's standalone lorebooks (kind=lorebook) for Sigma's Lorebooks tab: the character view's ten sorts, Relevance first
+// (with no words Cardex lists its default order, as the character view does).
+export const LOREBOOK_SORTS=SORTS;
+export function lorebookSearchUrl({q='',sort='',nsfw=false,page=1,limit=48}={}){
+    const params=new URLSearchParams({kind:'lorebook',page:String(page),limit:String(limit)});
+    if(q.trim())params.set('q',q.trim());
+    if(sort && SORTS.some(([value])=>value===sort))params.set('sort',sort);
+    if(!nsfw)params.set('nsfw','exclude');
+    return `${origin}/api/v1/search?${params}`;
+}
+// Chub names an export "Exported" and some rows carry no name: the view says Untitled until the book's own page names it.
+function bookName(value){
+    const name=typeof value==='string'?value.trim():'';
+    return name && name!=='Exported'?name:'';
+}
+/** Search rows as LorebookView hits (core's adapter shape). Rows carry no entry count; the preview counts the fetched book. */
+export function lorebookRows(list,nsfw){
+    if(!Array.isArray(list)) throw new Error('Cardex did not return a lorebook list.');
+    return list.filter(x=>x?.kind==='lorebook' && x.slug && slug.test(x.slug) && (nsfw || x.nsfw===false))
+        .map(x=>({id:x.slug, key:x.slug, path:x.slug, url:`${origin}/c/${x.slug}`, name:bookName(x.name),
+            creator:authorName(x.creator?.name), description:'', tagline:String(x.tagline||''), cover:asset(x.thumb_url)||'',
+            entryCount:null, tokenEstimate:Number(x.token_budget)||null, wordCount:null, tags:labels(x.top_tags),
+            nsfw:!!x.nsfw, createdAt:x.first_seen_at||null, stats:{}}));
+}
+/** The newest original lorebook file Cardex keeps (it holds every advanced field), as the plain export like download(). */
+export function lorebookFile(detail){
+    const c=detail?.card;
+    if(!c || c.hidden || c.unlisted || c.kind!=='lorebook') return null;
+    const files=(detail.files||[]).filter(f=>f && !f.hidden && !f.censored && f.kind==='json_lorebook'
+        && /^\/api\/v1\/download\/[a-f0-9]{64}\?mode=json(?:&tags=[a-f0-9]{64})?$/.test(f.downloads?.json));
+    const newest=(a,b)=>(b.is_original===true)-(a.is_original===true) || String(b.first_seen_at||'').localeCompare(String(a.first_seen_at||''));
+    const file=files.sort(newest)[0];
+    return file?origin+file.downloads.json.replace(/&tags=[a-f0-9]{64}$/,''):null;
+}
+/** A downloaded lorebook file as core's shelf takes it: a V2 book (entries array) or a native world (entries object); else null. */
+export function parseBook(doc){
+    if(!doc || typeof doc!=='object' || Array.isArray(doc)) return null;
+    const book=doc.character_book||doc.data?.character_book||doc;
+    if(Array.isArray(book?.entries) && book.entries.length) return {book};
+    if(doc.entries && typeof doc.entries==='object' && !Array.isArray(doc.entries) && Object.keys(doc.entries).length) return {world:doc};
+    return null;
+}
+// RisuAI folders arrive as entries with a private-use "\uf000folder:" key and no text: nothing to read or import.
+const folder=e=>!String(e?.content||'').trim() && (e?.keys||[]).some(k=>String(k).startsWith('\uf000'));
+/** Cardex's normalized entries (its /lorebook pages), less RisuAI folders. */
+export function readableEntries(entries){
+    return Array.isArray(entries)?entries.filter(e=>e && typeof e==='object' && !folder(e)):[];
+}
+/** The normalized entries as a V2 book: the fallback when no original file parses. */
+export function bookFromEntries(entries,meta={}){
+    return {name:meta.name||'', description:meta.description||'', scan_depth:Number(meta.scan_depth)||undefined,
+        token_budget:Number(meta.token_budget)||undefined, recursive_scanning:!!meta.recursive_scanning,
+        entries:readableEntries(entries).map((e,i)=>({id:i, keys:Array.isArray(e.keys)?e.keys:[],
+            secondary_keys:Array.isArray(e.secondary_keys)?e.secondary_keys:[], content:String(e.content||''), comment:String(e.name||''),
+            enabled:e.enabled!==false, constant:!!e.constant, selective:!!e.selective, case_sensitive:!!e.case_sensitive,
+            insertion_order:Number.isFinite(Number(e.insertion_order))?Number(e.insertion_order):100,
+            priority:Number.isFinite(Number(e.priority))?Number(e.priority):10,
+            // Cardex keeps the source's world position (0 before the character, 1 after, 2+ the other slots); core reads extensions.position first
+            position:Number(e.position)===0||e.position==='before_char'?'before_char':'after_char',
+            extensions:{...(Number.isInteger(Number(e.position))&&e.position!==''&&e.position!=null?{position:Number(e.position)}:{}),
+                probability:Number.isFinite(Number(e.probability))?Number(e.probability):100,
+                useProbability:!!e.settings_summary?.useProbability, depth:Number(e.settings_summary?.depth)||4}}))};
+}
+/** A character's embedded lorebook as the preview reads it: Cardex's detail holds the first 50 entries of `total`. */
+export function bookInfo(data){
+    const entries=readableEntries(data?.lorebook?.entries);
+    return {name:String(data?.definition?.book?.name||'').trim(), total:Number(data?.lorebook?.total)||0,
+        shown:Array.isArray(data?.lorebook?.entries)?data.lorebook.entries.length:0, entries};
+}
 export function pageName(data) {
     const name=data.top?.name;
     return [name?.value,name,data.definition?.name].find(x=>typeof x==='string' && x.trim())||'Unnamed';

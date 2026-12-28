@@ -226,3 +226,42 @@ test('import looks for a live original first, in order, and says who is gone or 
  assert.equal((await core.findOriginal(undefined,()=>null)).target,null);
  assert.equal(await core.findOriginal(['c'],o=>sites[o],{signal:{aborted:true}}),null);
 });
+test('0.17 lorebooks tab: search, rows, the newest original file, book shapes',()=>{
+ const p=new URL(core.lorebookSearchUrl({q:' vampire ',sort:'popular',page:2})).searchParams;
+ assert.deepEqual(Object.fromEntries(p),{kind:'lorebook',page:'2',limit:'48',q:'vampire',sort:'popular',nsfw:'exclude'});
+ assert.equal(new URL(core.lorebookSearchUrl({sort:'',nsfw:true})).searchParams.get('sort'),null,'Relevance is Cardex\'s default: no sort sent');
+ assert.equal(core.LOREBOOK_SORTS[0][0],'','Relevance first, like the character view');
+ const row={slug:'danmachi-lorebook-172f4c9c',kind:'lorebook',nsfw:false,name:'Danmachi lorebook',creator:{name:'Pika_AI'},
+  thumb_url:'/t/'+'a'.repeat(64)+'.512.webp?v=1',token_budget:333,top_tags:[{label:'fantasy'}],tagline:'A DanMachi book',first_seen_at:'2026-10-25'};
+ const hits=core.lorebookRows([row,{...row,slug:'b-1',nsfw:true},{...row,slug:'c-1',kind:'character'},{...row,slug:'d-1',name:null},{...row,slug:'e-1',name:'Exported'}],false);
+ assert.deepEqual(hits.map(h=>h.key),['danmachi-lorebook-172f4c9c','d-1','e-1']);
+ assert.equal(hits[0].url,'https://cardex.zip/c/danmachi-lorebook-172f4c9c');assert.equal(hits[0].creator,'Pika_AI');
+ assert.equal(hits[0].tokenEstimate,333);assert.equal(hits[0].entryCount,null);assert.deepEqual(hits[0].tags,['fantasy']);
+ assert.equal(hits[1].name,'');assert.equal(hits[2].name,'','"Exported" is Chub\'s placeholder, not a name');
+ const dl=(sha,orig,at,extra={})=>({kind:'json_lorebook',is_original:orig,first_seen_at:at,downloads:{json:`/api/v1/download/${sha.repeat(64)}?mode=json&tags=${'f'.repeat(64)}`},...extra});
+ const card={kind:'lorebook'};
+ assert.equal(core.lorebookFile({card,files:[dl('a',true,'2026-10-19'),dl('b',false,'2026-10-30'),dl('c',true,'2026-10-25'),dl('d',true,'2026-11-01',{hidden:true})]}),
+  `https://cardex.zip/api/v1/download/${'c'.repeat(64)}?mode=json`);
+ assert.equal(core.lorebookFile({card:{kind:'character'},files:[dl('a',true,'x')]}),null);
+ assert.equal(core.lorebookFile({card:{kind:'lorebook',hidden:true},files:[dl('a',true,'x')]}),null);
+ assert.deepEqual(Object.keys(core.parseBook({entries:[{keys:['a'],content:'x'}]})),['book']);
+ assert.deepEqual(Object.keys(core.parseBook({data:{character_book:{entries:[{content:'x'}]}}})),['book']);
+ assert.deepEqual(Object.keys(core.parseBook({entries:{0:{key:['a'],content:'x'}}})),['world']);
+ assert.equal(core.parseBook({entries:[]}),null);assert.equal(core.parseBook([1]),null);
+});
+test('0.17 normalized entries: RisuAI folders dropped, position and probability carried',()=>{
+ const entries=[{name:'Hestia',keys:['Hestia'],content:'A goddess',position:'1',probability:80,settings_summary:{depth:3,useProbability:true},insertion_order:5},
+  {name:'',keys:['\uf000folder:abc'],content:''},{keys:['x'],content:'y',position:0}];
+ assert.equal(core.readableEntries(entries).length,2);
+ const book=core.bookFromEntries(entries,{name:'Danmachi',scan_depth:3,token_budget:2000});
+ assert.equal(book.name,'Danmachi');assert.equal(book.scan_depth,3);assert.equal(book.entries.length,2);
+ const [a,b]=book.entries;
+ assert.deepEqual([a.comment,a.position,a.extensions.position,a.extensions.probability,a.extensions.useProbability,a.extensions.depth,a.insertion_order],
+  ['Hestia','after_char',1,80,true,3,5]);
+ assert.deepEqual([b.position,b.extensions.position,b.extensions.probability,b.enabled],['before_char',0,100,true]);
+});
+test('0.17 a character preview reads its embedded book: first page and total',()=>{
+ const info=core.bookInfo({definition:{book:{name:' Lore '}},lorebook:{total:83,entries:[{keys:['a'],content:'x'},{keys:['\uf000folder:'],content:''}]}});
+ assert.deepEqual([info.name,info.total,info.shown,info.entries.length],['Lore',83,2,1]);
+ assert.deepEqual(core.bookInfo({}),{name:'',total:0,shown:0,entries:[]});
+});

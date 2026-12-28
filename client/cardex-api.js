@@ -1,5 +1,6 @@
 import {fetchWithProxy} from '/modules/providers/provider-utils.js';
-import {catalog,imageRows,checkImage,pictureType,liveOrigins,searchUrl, authorName, previewInfo, pageName, origin, parse, rows, download, asset} from './core.js';
+import {catalog,imageRows,checkImage,pictureType,liveOrigins,searchUrl, authorName, previewInfo, pageName, origin, parse, rows, download, asset,
+    bookInfo,lorebookSearchUrl,lorebookRows,lorebookFile,parseBook,bookFromEntries} from './core.js';
 
 async function request(url, signal, init={}, wait=30000) {
     const deadline=AbortSignal.timeout(wait);
@@ -19,9 +20,54 @@ export async function detail(id,signal) {
     const item={...previewInfo(data),id,name:pageName(data), author:authorName(data.creator?.name),
         source:data.main_origin?.source_label||'', avatar:asset(data.top?.cover?.image?.thumb_url),
         picture:asset(data.top?.cover?.image?.url), definition:data.definition||{}, json:download(data),
-        removed:!!c.all_origins_removed, nsfw:!!c.nsfw, live:liveOrigins(data)};
+        removed:!!c.all_origins_removed, nsfw:!!c.nsfw, live:liveOrigins(data), book:bookInfo(data)};
     verified.add(item);
     return item;
+}
+// Cardex pages a card's entries at most 200 at a time (a larger limit is a bad request).
+const ENTRY_PAGE=200;
+/** Entries from `offset` to the end of a card's lorebook, one request per 200. */
+export async function lorebookEntries(id,offset=0,signal){
+    if (!id || parse(`${origin}/c/${id}`)!==id) throw new Error('Invalid Cardex link.');
+    const out=[];
+    for(let at=offset;;at+=ENTRY_PAGE){
+        const data=await (await request(`${origin}/api/v1/cards/${encodeURIComponent(id)}/lorebook?offset=${at}&limit=${ENTRY_PAGE}`,signal)).json();
+        const page=Array.isArray(data?.entries)?data.entries:[];
+        out.push(...page);
+        if(page.length<ENTRY_PAGE || at+page.length>=Number(data?.total)) return out;
+    }
+}
+// Sigma's Lorebooks tab (core's LorebookView) reads this adapter: sortOptions, nsfw, fetchPage, fetchBook.
+export async function lorebookPage({query='',sort='',nsfw=false,page=1,limit=48,signal}={}){
+    const data=await (await request(lorebookSearchUrl({q:query,sort,nsfw,page,limit}),signal)).json();
+    return {hits:lorebookRows(data.results,nsfw), hasMore:!!data.has_more, total:Number.isFinite(data.total)?data.total:null};
+}
+/** The original file when it parses as a book (every advanced field kept), Cardex's normalized entries otherwise. Names an Untitled hit. */
+export async function lorebookBook(hit,signal){
+    const id=hit?.key;
+    if (!id || parse(`${origin}/c/${id}`)!==id) throw new Error('Invalid Cardex link.');
+    const data=await (await request(`${origin}/api/v1/cards/${encodeURIComponent(id)}`,signal)).json();
+    const c=data?.card;
+    if(!c || c.hidden || c.unlisted || c.kind!=='lorebook' || c.slug!==id) throw new Error('This public lorebook is unavailable.');
+    const meta=data.definition?.book||{};
+    // Chub's exports call themselves "Exported": the site listing Cardex recorded keeps the real title
+    const listed=(data.origins||[]).map(o=>o?.name);
+    const name=hit.name || [pageName(data),meta.name,...listed].find(x=>typeof x==='string' && x.trim() && x!=='Unnamed' && x!=='Exported')?.trim() || '';
+    // the hit is the view's own row: a found name repaints the card and names the shelf copy
+    if(!hit.name && name) hit.name=name;
+    const file=lorebookFile(data);
+    if(file){
+        try{
+            const found=parseBook(await (await request(file,signal)).json());
+            if(found) return {...found,name};
+        }catch(error){if(error?.name==='AbortError')throw error}
+    }
+    const first=Array.isArray(data.lorebook?.entries)?data.lorebook.entries:[];
+    const total=Number(data.lorebook?.total)||0;
+    const entries=first.length<total?first.concat(await lorebookEntries(id,first.length,signal)):first;
+    const book=bookFromEntries(entries,{...meta,name});
+    if(!book.entries.length) throw new Error('this lorebook carries no entries');
+    return {book,name};
 }
 export async function readCard(item) {
     if (!item.json) throw new Error('No public Cardex export available.');

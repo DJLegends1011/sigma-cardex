@@ -117,10 +117,17 @@ export class CardexView extends BrowseView {
     }
     canLoadMore(){return this.more && !this.busy}
     hasData(){return !!this.hits?.length}
+    // The Lorebooks tab flips the same setting (core's LorebookView writes it directly): coming back, the switch,
+    // the grid and cardex.nsfw's followers catch up.
+    onActivated(isReEntry){
+        const now=contentSetting(this.settings);
+        if(now!==this.nsfw){this.nsfw=now;updateNsfwToggleButton('cdxNsfw',now);if(isReEntry)this.reload()}
+        if(now!==this.seenNsfw){if(this.seenNsfw!==undefined)this.onNsfwChange?.(now);this.seenNsfw=now}
+    }
     setNsfw(value){
         const next=contentSetting(this.settings,typeof value==='boolean'?value:undefined);
         if(typeof value==='boolean'){
-            this.nsfw=next;
+            this.nsfw=this.seenNsfw=next;
             if(el('Nsfw')){updateNsfwToggleButton('cdxNsfw',next);this.reload()}
             this.onNsfwChange?.(next);
         }

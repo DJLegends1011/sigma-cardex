@@ -41,3 +41,6 @@ html.cl-mobile #cdxCreatorBanner .browse-author-banner-actions {flex:none;width:
 .cdx-relink-dialog .cdx-relink-hint {margin:var(--space-md) 0 0;color:var(--text-secondary);font-size:.9em}
 html.cl-mobile .cdx-relink-dialog .cdx-relink-row {grid-template-columns:1fr auto}
 html.cl-mobile .cdx-relink-dialog .cdx-relink-url {grid-column:1 / -1;grid-row:2}
+/* The preview's Lorebook head line: JanitorAI's .janitorai-lorebook-head, whose stylesheet only loads with that site. */
+.cdx-lorebook-head {margin-bottom:var(--space-sm);color:var(--text-secondary);font-size:var(--font-sm)}
+.cdx-lorebook-more {display:flex;align-items:center;gap:var(--space-xs);margin:var(--space-sm) auto 0}

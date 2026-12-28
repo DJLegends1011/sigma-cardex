@@ -1,4 +1,4 @@
-# Cardex · 0.16.0
+# Cardex · 0.17.0
 
 <p align="center">
   <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
@@ -17,6 +17,8 @@ Client-only: no core edits, no extra packages, no account. Needs extension API 2
 | **Preview open** | <img src="docs/images/desktop-preview.png" alt="Desktop card preview with tags and creator's notes" width="460"> | <img src="docs/images/mobile-preview.png" alt="Mobile card preview with tags and creator's notes" width="200"> |
 | **Search by picture** | <img src="docs/images/desktop-picture-search.png" alt="Desktop picture search showing three cards that use the same picture" width="460"> | <img src="docs/images/mobile-picture-search.png" alt="Mobile picture search showing three cards that use the same picture" width="200"> |
 | **Find a live copy** | <img src="docs/images/desktop-live-copies.png" alt="Desktop dialog listing the sites where a library character is still up" width="460"> | <img src="docs/images/mobile-live-copies.png" alt="Mobile dialog listing the sites where a library character is still up" width="200"> |
+| **Lorebooks** | <img src="docs/0.17.0/desktop-lorebooks.png" alt="Desktop Lorebooks list for a Genshin Impact search" width="460"> | <img src="docs/0.17.0/mobile-lorebooks.png" alt="Mobile Lorebooks list for a Genshin Impact search" width="200"> |
+| **A character's lorebook** | <img src="docs/0.17.0/desktop-character-lorebook.png" alt="Desktop card preview showing its lorebook entries" width="460"> | <img src="docs/0.17.0/mobile-character-lorebook-show-all.png" alt="Mobile card preview with the Show all entries button" width="200"> |
 
 <sub>Captured with SFW Only on. Card art and descriptions belong to their creators. A higher-quality clip of the GIF is in [`docs/images/mobile-browse.mp4`](docs/images/mobile-browse.mp4).</sub>
 
@@ -39,8 +41,15 @@ Later updates only need Reload on the extension's row.
 - **Features**: hide forks, removed listings, characters you own and possible matches; or show only characters with a lorebook. **Archive** finds cards deleted from every source (kept only by Cardex; it and Hide removed listings switch each other off) or from at least one. Lists from your other extensions, such as Local Backups, appear here too.
 - **SFW / NSFW** follows Cardex's labels and starts on SFW. NSFW shows both, like every Online site.
 - **Creators**: click a creator's name on a card or in a preview to see their cards. Sources don't apply there.
+- **A character's lorebook**: a card's preview lists its lorebook entries (keys and text) before you import, the same way JanitorAI's previews do. Cardex sends the first 50; **Show all** loads the rest. RisuAI folder headers, which hold no text, are left out and counted.
 
 Sources, pinned tags, Advanced Options, the search mode and the NSFW switch are saved per account. On phones, Sources and Search by picture are inside Features.
+
+## Lorebooks
+
+Cardex's standalone lorebooks are in Sigma's Lorebooks listing: the book button beside the site picker, or **Listing → Lorebooks** in the phone's filter sheet. It is Sigma's own lorebook view, the one Chub, Botbooru and Wyvern use. Search by words, sort by the same ten orders, preview the entries, and **Import** puts the book on your lorebook shelf (the original file when Cardex has it, so every setting comes along). The SFW / NSFW switch is shared with Cardex's characters.
+
+Some of Cardex's search results carry no name. They show as *Untitled* until you open one, which names it from the book's own page.
 
 ## Search by picture
 
@@ -60,7 +69,7 @@ Right-click a character in your library (long-press on phones). Cardex looks it 
 
 ## What it sends
 
-- Searches, filters, card ids and the pictures you search with go to cardex.zip, directly or through Sigma's proxy. Cardex says it compares pictures in memory and doesn't keep them.
+- Searches, filters, card ids and the pictures you search with go to cardex.zip, directly or through Sigma's proxy. Cardex says it compares pictures in memory and doesn't keep them. Opening a lorebook, or Show all on a character's, asks cardex.zip for that book only.
 - Import and Link this also ask the original site, through Sigma's own support for it.
 - Find a live copy sends the character's site link, or its picture if that finds nothing. Your chats are never sent.
 - A card's notes can load pictures from other sites, as with every Online site.
@@ -76,6 +85,7 @@ Cardex works beside Sigma's own site providers, not instead of them. If cardex.z
 
 ## Changes
 
+- **0.17.0**: Lorebooks: Cardex's standalone lorebooks in Sigma's Lorebooks listing (search, sort, preview, import to the shelf), and a character preview's lorebook entries with Show all.
 - **0.16.0**: Semantic search (by meaning) and Search in, both in Features.
 - **0.15.1**: Only NSFW removed. Sigma's switch is SFW only or everything, the same on every Online site.
 - **0.15.0**: All ten Cardex sorts. Features: characters with a lorebook, and an Archive section (deleted from all sources, deleted from a source). Advanced Options: created after / before.

@@ -1,6 +1,8 @@
 import CoreAPI from '/modules/core-api.js';
 import {applyTagsClamp,renderAltGreetingsList} from '/modules/providers/browse-view.js';
-import {BROWSE_PURIFY_CONFIG,formatNumber,skeletonLines} from '/modules/providers/provider-utils.js';
+import {BROWSE_PURIFY_CONFIG,formatNumber,skeletonLines,deferRender} from '/modules/providers/provider-utils.js';
+import {readableEntries} from './core.js';
+import {lorebookEntries} from './cardex-api.js';
 
 const esc=x=>CoreAPI.escapeHtml(String(x));
 const fields=[
@@ -18,6 +20,34 @@ export function dateText(raw){
     return raw&&Number.isFinite(date.getTime())?date.toLocaleDateString():'';
 }
 const placeholders={CreatorNotes:3,Description:3,Scenario:2,Examples:3,FirstMsg:4};
+const entriesWord=n=>`${formatNumber(n)} ${n===1?'entry':'entries'}`;
+// Core numbers unnamed entries from 1 in each call: the rest of a book keeps counting from where the first page stopped.
+const numbered=(entries,from)=>entries.map((e,i)=>e.name||e.comment?e:{...e,name:`Entry ${from+i+1}`});
+const moreLabel=book=>`<i class="fa-solid fa-book-open"></i> Show all ${entriesWord(book.total)}`;
+// Once the whole book is in, the count is what the reader can open; RisuAI folder headers are named, not counted.
+function headText(book){
+    const all=book.shown>=book.total, folders=all?book.total-book.entries.length:0;
+    return `${book.name||'Embedded lorebook'} · ${entriesWord(all?book.entries.length:book.total)}${folders>0?` · ${formatNumber(folders)} RisuAI ${folders===1?'folder':'folders'} left out`:''}`;
+}
+/** The rest of a character's lorebook, on the reader's click: Cardex's detail stops at 50 entries. */
+async function showAll(node,item){
+    const book=item.book,btn=node.querySelector('.cdx-lorebook-more');
+    if(!btn||btn.disabled)return;
+    btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Loading';
+    try{
+        const rest=readableEntries(await lorebookEntries(item.id,book.shown));
+        if(!node.isConnected)return;
+        // core's renderer escapes every name, key and content (library.js renderLorebookEntryHtml), so its markup is safe to insert
+        btn.insertAdjacentHTML('beforebegin',CoreAPI.renderLorebookEntriesHtml(numbered(rest,book.entries.length)));
+        book.entries=book.entries.concat(rest);book.shown=book.total;
+        const head=node.querySelector('.cdx-lorebook-head');if(head)head.textContent=headText(book);
+        btn.remove();
+    }catch(error){
+        if(!node.isConnected)return;
+        btn.disabled=false;btn.innerHTML=moreLabel(book);
+        CoreAPI.showToast(`Could not load the rest of the lorebook: ${error.message}`,'error');
+    }
+}
 export function loadingPreview(body,hit,browse){
     paintPreview(body,{name:hit.name,author:hit.author,tokenCount:hit.tokens,definition:{},tags:hit.searchTags||hit.tags||[]},hit,true,browse);
 }
@@ -61,6 +91,7 @@ export function paintPreview(body,item,hit,loading=false,browse=null){
     if(item.bookSize) stats.push(`<div class="browse-stat" title="${Number(item.bookSize)} entries"><i class="fa-solid fa-book"></i> Lorebook</div>`);
     if(item.forks) stats.push(`<div class="browse-stat"><i class="fa-solid fa-code-fork"></i> ${formatNumber(item.forks)} forks</div>`);
     const sections=fields.filter(([id,key])=>loading?Object.hasOwn(placeholders,id):typeof d[key]==='string'&&d[key].trim());
+    const book=!loading&&item.book?.total>0?item.book:null;
     // Only static field definitions and escaped labels enter the template. Card text uses the host's secure renderers below.
     body.innerHTML=`${!loading&&!item.json?`<p>${item.live?.length?'Cardex has no copy to download; Import uses the original site.':'No public card export available.'}</p>`:''}
         ${tagLine?'<div class="browse-char-tagline"><i class="fa-solid fa-quote-left"></i><div class="browse-tagline-text"></div></div>':''}
@@ -70,7 +101,10 @@ export function paintPreview(body,item,hit,loading=false,browse=null){
         <div id="cdxChar${id}" class="scrolling-text${id==='FirstMsg'?' first-message-preview':''}"></div></div>`).join('')}
         <div class="browse-char-section" id="cdxCharAltGreetingsSection" hidden>
         <h3 class="browse-section-title" data-section="browseAltGreetings" data-label="Alternate Greetings" data-icon="fa-solid fa-comments" title="Click to expand"><i class="fa-solid fa-comments"></i> Alternate Greetings <span class="browse-section-count" id="cdxCharAltGreetingsCount"></span></h3>
-        <div id="cdxCharAltGreetings" class="browse-alt-greetings-list"></div></div>`;
+        <div id="cdxCharAltGreetings" class="browse-alt-greetings-list"></div></div>
+        ${book?`<div class="browse-char-section" id="cdxCharLorebookSection">
+        <h3 class="browse-section-title" data-section="cdxCharLorebook" data-label="Lorebook" data-icon="fa-solid fa-book" title="Click to expand"><i class="fa-solid fa-book"></i> Lorebook</h3>
+        <div id="cdxCharLorebook" class="scrolling-text"></div></div>`:''}`;
     body.setAttribute('aria-busy',String(loading));
     showOrigins(body.querySelector('.browse-char-stats'),item.origins);
     if(tagLine)body.querySelector('.browse-tagline-text').innerHTML=CoreAPI.sanitizeTaglineHtml(String(tagLine),name);
@@ -87,5 +121,14 @@ export function paintPreview(body,item,hit,loading=false,browse=null){
         }
     }
     renderAltGreetingsList('cdx',greetings,name);
+    if(book){
+        // As JanitorAI's preview does: a head line, then core's entry renderer, deferred because a big book is a lot of markup.
+        const node=body.querySelector('#cdxCharLorebook');
+        const head=`<div class="cdx-lorebook-head">${esc(headText(book))}</div>`;
+        const more=book.total>book.shown?`<button type="button" class="glass-btn cdx-lorebook-more">${moreLabel(book)}</button>`:'';
+        const list=book.entries.length?CoreAPI.renderLorebookEntriesHtml(numbered(book.entries,0)):'';
+        deferRender(node,()=>head+(list||(more?'':'<p class="browse-status-note">Nothing readable in this lorebook.</p>'))+more);
+        node.onclick=e=>{if(e.target.closest('.cdx-lorebook-more'))showAll(node,item)};
+    }
     body.scrollTop=0;
 }

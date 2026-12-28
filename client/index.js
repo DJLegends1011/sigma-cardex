@@ -1,14 +1,27 @@
 import {ProviderBase} from '/modules/providers/provider-interface.js';
+import {LorebookView} from '/modules/providers/lorebook-view.js';
 import {importFromPng} from '/modules/providers/provider-utils.js';
-import {origin,parse,requireNamespace,resultPicture,findOriginal} from './core.js';
-import {detail,isDetail,readCard,portrait,pictureFromUrl} from './cardex-api.js';
+import {origin,parse,requireNamespace,resultPicture,findOriginal,LOREBOOK_SORTS} from './core.js';
+import {detail,isDetail,readCard,portrait,pictureFromUrl,lorebookPage,lorebookBook} from './cardex-api.js';
 import {CardexView} from './view.js';
 import {wireRelink} from './relink.js';
 
+// Cardex's standalone lorebooks on Sigma's Online Lorebooks switch (core's LorebookView, as DataCat Plus and CharaVault do).
+// It shares the character view's NSFW switch, the way Chub's and Botbooru's lorebooks share theirs.
+const lorebooks={
+    sortOptions:LOREBOOK_SORTS.map(([value,label])=>({value,label})),
+    defaultSort:'',
+    nsfw:{setting:'ext:cardex:nsfw'},
+    fetchPage:options=>lorebookPage(options),
+    fetchBook:hit=>lorebookBook(hit),
+};
+
 class Cardex extends ProviderBase {
     view=new CardexView(this);
+    books=new LorebookView(lorebooks);
     get id(){return 'cardex'}
     get browseView(){return this.view}
+    get lorebookView(){return this.books}
     parseUrl(url){return parse(url)}
     getCharacterUrl(link){return link?.id ? `${origin}/c/${encodeURIComponent(link.id)}` : null}
     fetchMetadata(id){return detail(id)}
