@@ -101,6 +101,12 @@ export class CardexView extends BrowseView {
             this.query=el('Query').value=typed;this.clearImage();this.reload();
         };
         el('CreatorClear').onclick=()=>this.clearCreatorScope();
+        // a long name pans on click (desktop), as core's sites wire it; once, since the preview stays in the page across re-inits
+        const name=el('Name');
+        if(name && !name.dataset.cdxTitleScroll){
+            name.dataset.cdxTitleScroll='1';
+            BrowseView.wireTitleScroll(name,el('Preview'),el('Preview')?.querySelector('.browse-char-modal'));
+        }
         this.wireImage();
         el('Query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();el('Submit').click()}};
         el('Query').onsearch=()=>{if(!el('Query').value && this.query) el('Submit').click()};
@@ -285,6 +291,9 @@ export class CardexView extends BrowseView {
         this.closePreview();
         const {signal}=this.previewRequest=new AbortController();
         const modal=el('Preview'),body=el('Body'),button=el('Import');
+        // a Variants row swaps the card with the preview open: stop a running name pan first (core's pan stops on a
+        // second click), or it ends by writing the old name back
+        if(el('Name').querySelector('.browse-title-scroll-inner,.title-scroll-inner'))el('Name').click();
         el('Name').textContent=hit.name;
         const avatar=el('Avatar');
         avatar.src=hit.avatar||placeholder;
