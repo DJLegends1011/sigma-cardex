@@ -309,7 +309,7 @@ export class CardexView extends BrowseView {
             const item=hit.definition?hit:await detail(hit.id,signal);
             if(signal.aborted)return;
             if(item.picture)avatar.dataset.full=item.picture;
-            paintPreview(body,item,hit,false,browse);
+            paintPreview(body,item,hit,false,browse,{open:copy=>this.preview(copy),nsfw:this.nsfw});
             if(!item.json && !item.live?.length) return;
             const stamp=()=>this.stampImportButton(button,{inLibrary:this.isHitInLibrary(hit),possibleMatch:!!this.possibleMatchTierFor(hit)?.show});
             button.disabled=false;stamp();this.trackPreview(stamp,hit);

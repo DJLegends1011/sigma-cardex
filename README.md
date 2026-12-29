@@ -1,4 +1,4 @@
-# Cardex · 0.17.0
+# Cardex · 0.18.0
 
 <p align="center">
   <img src="docs/images/mobile-browse.gif" alt="Browsing Cardex on a phone: scrolling the results, opening a card's preview, then going back to the cards" width="280">
@@ -19,6 +19,8 @@ Client-only: no core edits, no extra packages, no account. Needs extension API 2
 | **Find a live copy** | <img src="docs/images/desktop-live-copies.png" alt="Desktop dialog listing the sites where a library character is still up" width="460"> | <img src="docs/images/mobile-live-copies.png" alt="Mobile dialog listing the sites where a library character is still up" width="200"> |
 | **Lorebooks** | <img src="docs/0.17.0/desktop-lorebooks.png" alt="Desktop Lorebooks list for a Genshin Impact search" width="460"> | <img src="docs/0.17.0/mobile-lorebooks.png" alt="Mobile Lorebooks list for a Genshin Impact search" width="200"> |
 | **A character's lorebook** | <img src="docs/0.17.0/desktop-character-lorebook.png" alt="Desktop card preview showing its lorebook entries" width="460"> | <img src="docs/0.17.0/mobile-character-lorebook-show-all.png" alt="Mobile card preview with the Show all entries button" width="200"> |
+| **Variants and related cards** | <img src="docs/0.18.0/desktop-variants.png" alt="Desktop card preview listing a variant and two related cards with what each changes" width="460"> | <img src="docs/0.18.0/mobile-variants.png" alt="Mobile card preview listing a variant and two related cards" width="200"> |
+| **Who else listed it** | <img src="docs/0.18.0/desktop-listed-by.png" alt="Origin rows naming the other accounts that posted the same card" width="460"> | <img src="docs/0.18.0/mobile-listed-by.png" alt="Mobile Origin rows naming the other accounts that posted the same card" width="200"> |
 
 <sub>Captured with SFW Only on. Card art and descriptions belong to their creators. A higher-quality clip of the GIF is in [`docs/images/mobile-browse.mp4`](docs/images/mobile-browse.mp4).</sub>
 
@@ -42,6 +44,8 @@ Later updates only need Reload on the extension's row.
 - **SFW / NSFW** follows Cardex's labels and starts on SFW. NSFW shows both, like every Online site.
 - **Creators**: click a creator's name on a card or in a preview to see their cards. Sources don't apply there.
 - **A character's lorebook**: a card's preview lists its lorebook entries (keys and text) before you import, the same way JanitorAI's previews do. Cardex sends the first 50; **Show all** loads the rest. RisuAI folder headers, which hold no text, are left out and counted.
+- **Variants and related cards**: a preview lists Cardex's **Variants** (other cards with the same or nearly the same description) and **Related cards** (cards that were a variant once and have changed since). Each row says what it changes compared with the card you're looking at, in Cardex's words: "different description · 81% same", "+34 greetings", "lorebook: 98 vs 107 entries", "−5,255 tokens". Click a row to open that copy. **Came first** marks a related card posted before this one. Explicit copies stay hidden on SFW.
+- **Who else listed it**: when other accounts posted the same card, its Origin rows name them ("Origin: RisuAI · by omverma"). Click a name to see that account's cards. "Anonymous" is only named, since it isn't one account.
 
 Sources, pinned tags, Advanced Options, the search mode and the NSFW switch are saved per account. On phones, Sources and Search by picture are inside Features.
 
@@ -69,7 +73,7 @@ Right-click a character in your library (long-press on phones). Cardex looks it 
 
 ## What it sends
 
-- Searches, filters, card ids and the pictures you search with go to cardex.zip, directly or through Sigma's proxy. Cardex says it compares pictures in memory and doesn't keep them. Opening a lorebook, or Show all on a character's, asks cardex.zip for that book only.
+- Searches, filters, card ids and the pictures you search with go to cardex.zip, directly or through Sigma's proxy. Cardex says it compares pictures in memory and doesn't keep them. Opening a lorebook, or Show all on a character's, asks cardex.zip for that book only. Variants, related cards and the other listings come with the card's preview, so they cost no extra request.
 - Import and Link this also ask the original site, through Sigma's own support for it.
 - Find a live copy sends the character's site link, or its picture if that finds nothing. Your chats are never sent.
 - A card's notes can load pictures from other sites, as with every Online site.
@@ -79,12 +83,13 @@ Cardex's web addresses aren't a guaranteed public API and may change. Origin and
 ## To-do
 
 - [ ] Look into live lists from the sites themselves, such as JanitorAI's Trending and DataCat's scores, with Cardex filling in cards that are gone. Cardex has no trending of its own, and JanitorAI's lists sit behind its login and Cloudflare
-- [ ] Card versions: see what changed between copies of the same card
+- [x] Card versions: see what changed between copies of the same card (0.18.0)
 
 Cardex works beside Sigma's own site providers, not instead of them. If cardex.zip goes down, every other site keeps working.
 
 ## Changes
 
+- **0.18.0**: Variants and related cards in a preview, each saying what it changes; Origin rows name the other accounts that listed the same card.
 - **0.17.0**: Lorebooks: Cardex's standalone lorebooks in Sigma's Lorebooks listing (search, sort, preview, import to the shelf), and a character preview's lorebook entries with Show all.
 - **0.16.0**: Semantic search (by meaning) and Search in, both in Features.
 - **0.15.1**: Only NSFW removed. Sigma's switch is SFW only or everything, the same on every Online site.

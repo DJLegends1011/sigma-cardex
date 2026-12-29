@@ -265,3 +265,32 @@ test('0.17 a character preview reads its embedded book: first page and total',()
  assert.deepEqual([info.name,info.total,info.shown,info.entries.length],['Lore',83,2,1]);
  assert.deepEqual(core.bookInfo({}),{name:'',total:0,shown:0,entries:[]});
 });
+test('0.18 variants and related cards say what each copy changes, in Cardex\'s words; SFW drops explicit rows later',()=>{
+ const sim=(o)=>({'this-1':o});
+ const data={card:{slug:'this-1'},lorebook:{total:208},
+  variants:[{slug:'this-1',is_this:true,compare:{tokens:27060,greetings:1}},
+   {slug:'copy-2',name:'Copy',nsfw:true,is_main:false,earliest_known:'2025-06-28T00:54:00Z',creator:{name:'nwd',path:'/u/risuai/nwd'},
+    origins:[{source:'risuai'},{source:'risuai'}],thumb_url:'/t/'+'c'.repeat(64)+'.512.webp?v=1',lorebook_entries:218,
+    differs_in:['name','greetings','lorebook','prompts','notes'],
+    compare:{tokens:34952,greetings:35,similarity:sim({greetings:{equal:202,total:218697},lorebook:{equal:202700,total:831202},prompts:{equal:18912,total:26133},notes:{equal:106,total:1062}})}}],
+  related:[{slug:'first-3',name:'First',nsfw:false,first:true,creator:{name:'ryou',path:'/u/risuai/ryou'},lorebook_entries:32,
+   compare:{tokens:3532,fields:{name:'aa',description:'d1'},similarity:sim({description:{equal:4550,total:5554},nickname:{equal:0,total:7,one_sided:true}})},
+   compared_with:{compare:{tokens:25276,fields:{name:'bb',nickname:'n1',description:'d2'}},lorebook_entries:97}}]};
+ const all=core.copiesInfo(data,true);
+ assert.equal(all.variants.length,1,'this card itself is not a variant');
+ const [v]=all.variants;
+ assert.deepEqual([v.id,v.author,v.creatorKey,v.source,v.nsfw,v.main],['copy-2','nwd','risuai/nwd','RisuAI',true,false]);
+ assert.deepEqual(v.changes,['+34 greetings · 0% same','lorebook: 218 vs 208 entries · 24% same','different system prompt · 72% same','+7,892 tokens','different name','different creator notes · 9% same']);
+ const [r]=all.related;
+ assert.equal(r.first,true);
+ assert.deepEqual(r.changes,['different description · 81% same','−21,744 tokens','different name','no nickname'],'as Cardex\'s page: different name, no nickname');
+ assert.equal(core.copiesInfo(data,false).variants.length,0,'NSFW copies drop out on SFW');
+ assert.deepEqual(core.copiesInfo({}),{variants:[],related:[]});
+});
+test('0.18 origin rows name another account that listed the same card, never the creator',()=>{
+ const o=(id,h)=>({source:'risuai',source_label:'RisuAI',source_url:`https://realm.risuai.net/character/${id}`,author:{handle:h,display_name:h,path:`/u/risuai/${h}`}});
+ const rows=core.provenance([o('a1','ryou'),o('b2','omverma'),o('c3','Anonymous')],'/u/risuai/ryou');
+ assert.equal(rows[0].by,undefined);assert.deepEqual(rows[1].by,{name:'omverma',key:'risuai/omverma'});
+ assert.deepEqual(rows[2].by,{name:'Anonymous',key:null},'named, not linked: Anonymous is no one account');
+});
+

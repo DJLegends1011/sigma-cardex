@@ -190,6 +190,64 @@ export function pageName(data) {
     const name=data.top?.name;
     return [name?.value,name,data.definition?.name].find(x=>typeof x==='string' && x.trim())||'Unnamed';
 }
+// Cardex's words for what a copy changes, as its card page lists them ("different description · 81% same").
+const FIELD_WORDS={name:'name',nickname:'nickname',description:'description',greetings:'first message',notes:'creator notes',
+    prompts:'system prompt',lorebook:'lorebook',extensions:'extensions',assets:'pictures',personality:'personality',scenario:'scenario',examples:'examples'};
+const fieldWord=f=>FIELD_WORDS[f]||String(f).replace(/_/g,' ');
+const signed=n=>`${n>0?'+':'−'}${Math.abs(n).toLocaleString('en-US')}`;
+const pct=v=>Number(v?.total)>0?Math.floor(Number(v.equal)/Number(v.total)*100):null;
+/**
+ * What one copy changes against this card, in Cardex's order and words: each changed text field with how much is still
+ * the same, greeting and lorebook counts, then the token difference. `base` is this card's own compare block.
+ */
+export function copyChanges(row,base={}){
+    const sim=row?.compare?.similarity||{}, mine=sim[base.slug]||Object.values(sim)[0]||{};
+    const out=[];
+    const mineFields=row?.compare?.fields||{}, baseFields=base.fields||{};
+    // a field only one side has: Cardex says "no nickname" (this copy lacks it), never a percentage
+    const oneSided=f=>mine[f]?.one_sided;
+    const fields=new Set([...(row?.differs_in||[]),...Object.keys(mine).filter(f=>Number(mine[f]?.total)>0 && Number(mine[f].equal)<Number(mine[f].total)),
+        // related rows carry no differs_in: the name shows only in the field fingerprints
+        ...['name','nickname'].filter(f=>(mineFields[f]||baseFields[f]) && mineFields[f]!==baseFields[f] && Object.keys(baseFields).length)]);
+    const greetings=Number(row?.compare?.greetings), baseGreetings=Number(base.greetings);
+    for(const f of ['description','greetings','lorebook','prompts','personality','scenario','examples']){
+        if(!fields.has(f))continue;
+        const same=pct(mine[f]), tail=same==null?'':` · ${same}% same`;
+        if(f==='greetings' && greetings && baseGreetings && greetings!==baseGreetings) out.push(`${signed(greetings-baseGreetings)} greetings${tail}`);
+        else if(f==='lorebook' && row?.lorebook_entries!=null && base.book!=null && Number(row.lorebook_entries)!==Number(base.book))
+            out.push(`lorebook: ${Number(row.lorebook_entries)} vs ${Number(base.book)} entries${tail}`);
+        else out.push(`different ${fieldWord(f)}${tail}`);
+    }
+    const tokens=Number(row?.compare?.tokens)-Number(base.tokens);
+    if(Number.isFinite(tokens) && tokens) out.push(`${signed(tokens)} tokens`);
+    if(fields.has('name'))out.push('different name');
+    for(const f of fields) if(['nickname','notes','extensions','assets'].includes(f)){
+        if(oneSided(f)||(f==='nickname'&&!mineFields[f]!==!baseFields[f])){out.push(`${mineFields[f]?'adds a':'no'} ${fieldWord(f)}`);continue}
+        const same=pct(mine[f]); out.push(`different ${fieldWord(f)}${same==null?'':` · ${same}% same`}`);
+    }
+    return out;
+}
+function copyRow(x,base){
+    return {id:x.slug, name:String(x.name||'').trim()||'Unnamed', author:authorName(x.creator?.name), creatorKey:creatorKey(x.creator?.path),
+        source:(x.origins||[]).map(o=>sources[o?.source]||o?.source).filter(Boolean).filter((s,i,a)=>a.indexOf(s)===i).join(', ')||sources[x.creator?.source]||'',
+        avatar:asset(x.thumb_url), nsfw:!!x.nsfw, date:x.earliest_known||x.estimated_creation?.at||null, changes:copyChanges(x,base)};
+}
+/**
+ * Cardex's Variants (other cards with the same or a nearly identical description) and Related cards (were a variant once,
+ * changed since), each row saying what it changes compared with this card. Explicit rows drop out on SFW, like every list here.
+ * (Who else posted the card is on the Origin rows: Cardex's others_list only names those listings.)
+ */
+export function copiesInfo(data,nsfw=false){
+    const self=data?.card?.slug;
+    const ok=x=>x && typeof x.slug==='string' && slug.test(x.slug) && x.slug!==self && (nsfw || x.nsfw===false);
+    const me=(data?.variants||[]).find?.(x=>x?.is_this);
+    const variantBase={slug:self,...(me?.compare||{}),book:me?.lorebook_entries??data?.lorebook?.total};
+    const variants=(Array.isArray(data?.variants)?data.variants:[]).filter(x=>ok(x)&&!x.is_this)
+        .map(x=>({...copyRow(x,variantBase), main:!!x.is_main}));
+    const related=(Array.isArray(data?.related)?data.related:[]).filter(ok).map(x=>({...copyRow(x,
+        {slug:self,...(x.compared_with?.compare||{}),book:x.compared_with?.lorebook_entries??data?.lorebook?.total}), first:!!x.first}));
+    return {variants,related};
+}
 function janitorProfile(value){
     return typeof value==='string' && /^https:\/\/janitorai\.com\/profiles\/[a-z0-9_-]+\/?$/i.test(value)?value:null;
 }
@@ -200,7 +258,7 @@ export function previewInfo(data) {
     const path=data.creator?.path;
     const text=data.top?.tagline;
     return {
-        origins:provenance(data.origins), creatorKey:creatorKey(path),
+        origins:provenance(data.origins,path), creatorKey:creatorKey(path),
         uploader:data.origins?.find?.(o=>o.source==='botbooru')?.author?.display_name||'',
         authorUrl:typeof path==='string' && /^\/u\/[\w-]+\/[^/\\?#]+$/.test(path)?origin+path:janitorProfile(data.creator?.name),
         tokenCount:Number(data.card?.token_budget)||0, bookSize:Number(data.lorebook?.total)||0,
@@ -227,15 +285,23 @@ function checkedUrl(raw,site){
         return u.href;
     } catch {return null}
 }
-export function provenance(origins=[]){
+export function provenance(origins=[],creatorPath=''){
     const rows=[];
-    const put=(label,url,mirror=false)=>{
+    const main=creatorKey(creatorPath);
+    // Cardex's other listings of the same card name who posted them (its byline's "RisuAI · 5" list): kept when it isn't the creator
+    const poster=o=>{
+        const key=creatorKey(o?.author?.path), name=String(o?.author?.display_name||o?.author?.handle||'').trim();
+        if(!key || !name || key===main)return {};
+        // "Anonymous" is the site's name for no account: say it, but don't open everyone's anonymous cards as one person's
+        return {by:{name,key:/^anonymous$/i.test(name)?null:key}};
+    };
+    const put=(label,url,mirror=false,extra={})=>{
         if(!label || rows.some(x=>url ? x.url===url : x.label===label))return;
-        rows.push({label,url,mirror});
+        rows.push({label,url,mirror,...extra});
     };
     if(!Array.isArray(origins))return rows;
     for(const o of origins){
-        if(o?.source && o.source!=='botbooru')put(o.source_label||o.source,o.removal?null:checkedUrl(o.source_url,o.source));
+        if(o?.source && o.source!=='botbooru')put(o.source_label||o.source,o.removal?null:checkedUrl(o.source_url,o.source),false,poster(o));
     }
     for(const o of origins.filter(x=>x?.source==='botbooru')){
         const declared=o.source_specific?.origin;

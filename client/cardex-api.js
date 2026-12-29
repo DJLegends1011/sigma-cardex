@@ -1,6 +1,6 @@
 import {fetchWithProxy} from '/modules/providers/provider-utils.js';
 import {catalog,imageRows,checkImage,pictureType,liveOrigins,searchUrl, authorName, previewInfo, pageName, origin, parse, rows, download, asset,
-    bookInfo,lorebookSearchUrl,lorebookRows,lorebookFile,parseBook,bookFromEntries} from './core.js';
+    bookInfo,copiesInfo,lorebookSearchUrl,lorebookRows,lorebookFile,parseBook,bookFromEntries} from './core.js';
 
 async function request(url, signal, init={}, wait=30000) {
     const deadline=AbortSignal.timeout(wait);
@@ -20,7 +20,7 @@ export async function detail(id,signal) {
     const item={...previewInfo(data),id,name:pageName(data), author:authorName(data.creator?.name),
         source:data.main_origin?.source_label||'', avatar:asset(data.top?.cover?.image?.thumb_url),
         picture:asset(data.top?.cover?.image?.url), definition:data.definition||{}, json:download(data),
-        removed:!!c.all_origins_removed, nsfw:!!c.nsfw, live:liveOrigins(data), book:bookInfo(data)};
+        removed:!!c.all_origins_removed, nsfw:!!c.nsfw, live:liveOrigins(data), book:bookInfo(data), copies:copiesInfo(data,true)};
     verified.add(item);
     return item;
 }
