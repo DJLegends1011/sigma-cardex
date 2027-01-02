@@ -89,6 +89,7 @@ Cardex works beside Sigma's own site providers, not instead of them. If cardex.z
 
 ## Changes
 
+- **0.18.2**: Publishes `cardex.preview` (`{ id, name?, avatar? }`): another extension opens a card in Cardex's own preview over the view the reader is on, and Back or Escape closes it there.
 - **0.18.1**: a long name in a preview pans to show the rest when you click it, as on Sigma's own sites (phones already did).
 - **0.18.0**: Variants and related cards in a preview, each saying what it changes; Origin rows name the other accounts that listed the same card.
 - **0.17.0**: Lorebooks: Cardex's standalone lorebooks in Sigma's Lorebooks listing (search, sort, preview, import to the shelf), and a character preview's lorebook entries with Show all.

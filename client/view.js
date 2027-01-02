@@ -286,9 +286,22 @@ export class CardexView extends BrowseView {
             <button id="cdxClose" class="close-btn" aria-label="Close">&times;</button></div></div>
             <div class="browse-char-body" id="cdxBody"></div></div></div>`;
     }
+    /** The cardex.preview command: {id, name?, avatar?} from another extension. Answers false for an id Cardex can't hold. */
+    previewFor({id,name,avatar}={}){
+        if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,240}$/.test(id))return false;
+        const opening=this.preview({id,name:typeof name==='string'&&name?name:'Cardex card',avatar:typeof avatar==='string'?avatar:''});
+        // preview() has shown the modal before its first await: mark it as opened outside Online
+        this.previewOutside=true;
+        if(this.overlayId && !document.getElementById(this.overlayId)){
+            const mark=document.createElement('div');
+            mark.id=this.overlayId;mark.hidden=true;
+            document.body.appendChild(mark);
+        }
+        return opening.then(()=>true);
+    }
     async preview(hit){
         this.injectModals();
-        this.closePreview();
+        this.closePreview({swap:true});
         const {signal}=this.previewRequest=new AbortController();
         const modal=el('Preview'),body=el('Body'),button=el('Import');
         // a Variants row swaps the card with the preview open: stop a running name pan first (core's pan stops on a
@@ -385,7 +398,12 @@ export class CardexView extends BrowseView {
         if(gone.length)CoreAPI.showToast(`Gone from ${gone.join(' and ')}: importing the Cardex archive`,'info');
         return null;
     }
-    closePreview(){
+    /** swap: preview() opening the next card; the reader hasn't closed anything, so an outside preview stays outside. */
+    closePreview({swap=false}={}){
+        if(!swap && this.previewOutside){
+            this.previewOutside=false;
+            if(this.overlayId)document.getElementById(this.overlayId)?.remove();
+        }
         if(this.previewRequest){
             this.previewRequest.abort();this.previewRequest=null;
             const notes=el('CharCreatorNotes');if(notes)CoreAPI.cleanupCreatorNotesContainer(notes);

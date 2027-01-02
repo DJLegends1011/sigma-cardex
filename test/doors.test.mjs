@@ -30,3 +30,14 @@ test('publishes cardex.nsfw command and change event for companion extensions',a
  assert.match(entry,/ctx\.events\.emit\('nsfw'/);
  assert.match(body('setNsfw'),/contentSetting\(this\.settings[\s\S]*this\.onNsfwChange\?\.\(next\)/);
 });
+test('publishes cardex.preview: Cardex\'s own preview over any view, closed by Back and Escape through the overlay stack',async ()=>{
+ const entry=await read('client/index.js');
+ assert.match(entry,/ctx\.commands\.register\('preview',hit=>provider\.view\.previewFor\(hit\)/);
+ assert.match(entry,/ctx\.ui\.addOverlay\(\{id:'preview',close:\(\)=>provider\.view\.closePreview\(\),visible:\(\)=>provider\.view\.previewOutside\}\)/);
+ const open=body('previewFor');
+ assert.match(open,/\^\[a-zA-Z0-9_-\]\{1,240\}\$/);
+ assert.match(open,/this\.preview\(\{id,/);assert.match(open,/this\.previewOutside=true/);
+ // a Variants swap keeps the preview outside; the reader's own close takes the mark away
+ assert.match(body('preview'),/this\.closePreview\(\{swap:true\}\)/);
+ assert.match(body('closePreview'),/if\(!swap && this\.previewOutside\)\{[\s\S]*getElementById\(this\.overlayId\)\?\.remove\(\)/);
+});

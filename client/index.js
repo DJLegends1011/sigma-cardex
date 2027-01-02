@@ -64,6 +64,11 @@ export default {
         provider.view.sites=()=>ctx.providers.list();
         provider.view.onNsfwChange=nsfw=>ctx.events.emit('nsfw',{nsfw});
         ctx.commands.register('nsfw',({value}={})=>provider.view.setNsfw(value),{title:'Read or set Cardex NSFW filter'});
+        // Another extension's "show this card" (For You's Cardex picks): Cardex's own preview opens over whatever view the
+        // reader is on. Off Online, core's Back closes only the active site's preview, so this one joins the app's overlay
+        // stack while it is open: Back and Escape close it where the reader is.
+        provider.view.overlayId=ctx.ui.addOverlay({id:'preview',close:()=>provider.view.closePreview(),visible:()=>provider.view.previewOutside});
+        ctx.commands.register('preview',hit=>provider.view.previewFor(hit),{title:'Open a Cardex card in Cardex\u2019s preview, over the current view'});
         await ctx.providers.register(provider,{name:'Cardex',extNamespace:'cardex',hosts:['cardex.zip'],
             searchPrefixes:['cardex'],icon:'fa-solid fa-layer-group',iconUrl:'https://cardex.zip/apple-touch-icon.png',dir:null,browseCss:false,
             beta:true,avatarTap:{imgId:'cdxAvatar',dataFull:true}});
